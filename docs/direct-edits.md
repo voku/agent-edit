@@ -4,16 +4,18 @@ A Map plan earns its keep when a change reaches *other* files: renaming a method
 
 ```bash
 vendor/bin/agent-edit edit src/Calc.php --find='return $a - $b;' --replace='return $a + $b;'   # one edit
-vendor/bin/agent-edit apply - <<'JSON'                                                             # several edits / new files
+vendor/bin/agent-edit apply - --task fix-add <<'JSON'                                              # several edits / new files
 {"type":"source_edit_plan","contract_version":"1.0","target_id":"fix-add",
  "edits":[{"path":"src/Calc.php","find":"return $a - $b;","replace":"return $a + $b;"}],
- "creates":[{"path":"tests/CalcTest.php","content":"<?php\n..."}]}
+ "creates":[{"path":"tests/CalcTest.php","content":"<?php\n\ndeclare(strict_types=1);\n"}]}
 JSON
-vendor/bin/agent-edit verify --bundle=.agent-edit/receipts/<label>     # no Map needed
-vendor/bin/agent-edit undo   --bundle=.agent-edit/receipts/<label>     # restore the recorded pre-images
-vendor/bin/agent-edit recover --bundle=.agent-edit/receipts/<label>    # finish an interrupted publication (see [Crash safety and `recover`](receipts.md#crash-safety-and-recover))
+vendor/bin/agent-edit verify --bundle=.agent-edit/receipts/fix-add     # no Map needed
+vendor/bin/agent-edit undo   --bundle=.agent-edit/receipts/fix-add     # restore the recorded pre-images
+vendor/bin/agent-edit recover --bundle=.agent-edit/receipts/fix-add    # finish an interrupted publication (see [Crash safety and `recover`](receipts.md#crash-safety-and-recover))
 vendor/bin/agent-edit schema                                           # JSON Schema of the plan
 ```
+
+`--task LABEL` names the bundle `.agent-edit/receipts/LABEL`; without it the label is `plan-<sha256 prefix>` and the apply output prints the bundle path.
 
 What agent-edit proves before anything is written (`--dry-run` stops here):
 

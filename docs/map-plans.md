@@ -6,11 +6,11 @@ A change that reaches other files goes through a versioned `agent-map` plan. age
 vendor/bin/agent-map build --root=. --paths=src --out=.agent-map/php-symbols.json
 vendor/bin/agent-map method-move-plan 'App\Foo::helper' 'App\Bar' --format=json > plan.json
 
-vendor/bin/agent-edit apply plan.json --dry-run     # validate everything, write nothing
-vendor/bin/agent-edit apply plan.json               # transactional apply + receipt bundle
+vendor/bin/agent-edit apply plan.json --dry-run --task move-helper   # validate everything; change no source, write a prepared receipt bundle
+vendor/bin/agent-edit apply plan.json --task move-helper             # transactional apply + receipt bundle
 
 vendor/bin/agent-map build --root=. --paths=src --out=.agent-map/php-symbols.json   # refresh the map
-vendor/bin/agent-edit verify --bundle=.agent-edit/receipts/<label>
+vendor/bin/agent-edit verify --bundle=.agent-edit/receipts/move-helper
 ```
 
 `apply` writes `execution.json` (the receipt) into `--output-dir` (default `.agent-edit/receipts/<label>`; `--task LABEL` sets the label, default `plan-<sha256 prefix>`). `verify` re-reads that receipt, the bound plan and the refreshed Map and writes `verification-result.json`. Each verification attempt first removes the previous result, so a failed attempt cannot leave an earlier `passed` verdict in the bundle.

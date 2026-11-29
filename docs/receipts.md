@@ -25,7 +25,7 @@ A refusal that writes no receipt (dry-run preflight refusal such as a `blocked` 
 | Situation | Behavior |
 | --- | --- |
 | Source published, receipt write fails | `ReceiptNotPersistedException` (`changedFiles`, `outputDirectory`, previous = the write error). The transaction committed, so this run cannot undo it. No receipt file exists (never a half-written one), so `verify` refuses the bundle and a governed close cannot pass. The bundle keeps its publication journal: once the bundle is writable again, `agent-edit recover` writes the receipt (see [Crash safety and `recover`](#crash-safety-and-recover)). |
-| Evidence cannot be written before publication | The publication journal is written before the first source byte changes; if that fails, nothing is published and a `runner_failed` receipt records the attempt. |
+| Evidence cannot be written before publication | The publication journal is written before the first source byte changes; if that fails, nothing is published and a `runner_failed` receipt records the attempt, provided that receipt can be written (otherwise as in the next row). |
 | Apply failed (rolled back), failure receipt write fails | The original apply failure is rethrown unchanged; the receipt problem never replaces it. |
 | Dry run, receipt write fails | The plain write error; nothing was published. |
 
@@ -37,7 +37,7 @@ Before the first source byte changes, under the mutation lock, `applyWithReceipt
 
 | Observed state | Result |
 | --- | --- |
-| Every path has its published bytes | `published`: a `runner_succeeded` receipt is written (unless one already records it). Its `changed_files` are observed again by Git (or the stored Map manifest), never taken from the journal, so `verify` still decides on independent evidence; any unrelated change made in the meantime makes the scope check fail closed. |
+| Every path has its published bytes | `published`: a `runner_succeeded` receipt is written (unless one already records it). Its `changed_files` are observed again by Git (or the stored Map manifest), never taken from the journal, so `verify` still decides on independent evidence; an unrelated change made since then that Git (or, without Git, the Map manifest) observes makes the scope check fail closed. Without Git a change outside the Map index is not observed, and the result stays `incomplete`. |
 | Every path has its original bytes | `not_published`: a `runner_failed` receipt records it. |
 | A mix of both, or a file a publisher had moved aside | `rolled_back`: every path is restored from the bundle's pre-images in one transaction (exact recorded bytes), and a `runner_failed` receipt records the rollback. |
 | Any path matches neither digest, or lies outside the project through a moved or linked parent directory | `conflict` with `conflict: unexpected_file` (exit code 1): someone else changed it. Nothing is touched and the journal stays; resolve the file by hand and run `recover` again. |

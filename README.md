@@ -6,7 +6,7 @@ You get:
 
 - **Refusals instead of guesses.** Every source hash, byte range, anchor and plan provenance is revalidated before writing; a stale, ambiguous, blocked or API-breaking plan is refused with a stable `error.code` and the one legal `next_action`, and nothing is changed.
 - **All or nothing.** Rewritten PHP is parsed and `php -l` checked before publication, every file is restored on any failure, and `recover` brings an interrupted publication to a consistent state from the bundle alone, covered by real-process kill tests.
-- **"Done" needs evidence.** `verify` re-proves the published digests and the Git-observed changed files, and reports `incomplete` (exit code 3), not `passed`, while a rename or removal leaves old-symbol mentions in Markdown/templates or orphaned imports behind, and when scope cannot be proven without Git.
+- **"Done" needs evidence.** `verify` re-proves the published digests and the Git-observed changed files, and reports `incomplete` (exit code 3), not `passed`, while a rename or removal of a [supported plan type](docs/receipts.md#residue-markdown-and-template-mentions) leaves old-symbol mentions in Markdown/templates or orphaned imports behind, and when scope cannot be proven without Git.
 
 > Part of [Agent Loop](https://github.com/voku/agent-loop) — a deterministic, local-first workflow for coding agents: approved Contracts, explicit next actions, evidence before "done". This package owns plan validation, transactional publication, receipts and verification.
 
@@ -71,7 +71,7 @@ A plan, produced by `agent-map` or authored by the caller, is evidence, never au
 | Rename, move or remove a class/method/property/constant | the matching `agent-map` plan, then `apply` |
 | Signature change whose callers you checked yourself | `source_edit_plan` with `allow_signature_change` |
 
-`apply` writes a receipt bundle (default `.agent-edit/receipts/<label>`) and `verify` adds its verdict to it; `undo` restores the recorded pre-images only while every file still has the bytes the edit published. Power loss or a kernel crash is **not** covered; see [what is and is not promised](docs/receipts.md#crash-safety-and-recover).
+`apply` writes a receipt bundle (default `.agent-edit/receipts/<label>`) and `verify` adds its verdict to it; for `source_edit_plan` bundles, `undo` restores the recorded pre-images only while every file still has the bytes the edit published. Power loss or a kernel crash is **not** covered; see [what is and is not promised](docs/receipts.md#crash-safety-and-recover).
 
 ## Route benchmark
 
@@ -90,7 +90,7 @@ A plan, produced by `agent-map` or authored by the caller, is evidence, never au
 |  | map+edit | yes | 0 | 1 | 662 | 110 | 3 / 3 |
 <!-- route-benchmark:end -->
 
-- **Cross-file rename: Map + Edit.** 79 % fewer authored bytes and 57 % fewer read bytes than a perfect native editor, and 3 tool calls instead of 8, even when the native editor batches its edits per file. The plausible native shortcut rewrote the unrelated `Cart::total()` calls and broke the code.
+- **Cross-file rename: Map + Edit.** 79 % fewer authored bytes and 57 % fewer read bytes than the line-based native-ideal editor, and 3 tool calls instead of 8, even when the native editor batches its edits per file. The plausible native shortcut rewrote the unrelated `Cart::total()` calls and broke the code.
 - **Local body change: native editing is cheaper.** Use a direct plan here for its guarantees (receipt, `undo`, API guard, read-time digest), not for cost.
 
 These are lower bounds for the mechanical part of each route, not agent productivity: no model behaviour is measured. In the real-agent [route experiment](docs/route-experiment.md), every arm was equally correct except where project knowledge decided the outcome. Columns, traps and all findings: [docs/route-benchmark.md](docs/route-benchmark.md).

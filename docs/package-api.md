@@ -8,7 +8,7 @@ $engine = new voku\AgentEdit\EditEngine();
 $engine->preflight($plan, $map, $root);          // validate everything, write nothing
 $engine->apply($plan, $map, $root);              // mutation lock + transactional apply (no receipt)
 
-$receipt = $engine->applyWithReceipt(new ApplyRequest(
+$receipt = $engine->applyWithReceipt(new voku\AgentEdit\Receipt\ApplyRequest(
     repositoryRoot: $root, planPath: $planFile, mapIndexPath: $mapFile, mapRoot: $root,
     outputDirectory: $bundleDir, label: 'my-task', dryRun: false,
     authorizeMutation: static fn (string $label) => $host->assertMayMutate($label), // must throw to refuse
