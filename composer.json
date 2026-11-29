@@ -8,7 +8,7 @@
     "issues": "https://github.com/voku/agent-edit/issues",
     "source": "https://github.com/voku/agent-edit"
   },
-  "keywords": ["agent", "coding-agent", "php", "refactoring", "source-mutation", "agent-map", "ai", "llm"],
+  "keywords": ["agent", "coding-agent", "php", "refactoring", "source-mutation", "agent-map", "ai", "llm", "deterministic", "agent-loop"],
   "authors": [
     {
       "name": "Lars Moelleken",
