@@ -1,6 +1,6 @@
 # agent-edit
 
-Deterministic, evidence-backed source mutation for coding agents.
+**Deterministic, evidence-backed source mutation for PHP coding agents: revalidate a plan against the current bytes, apply it in one transaction, and verify the result.**
 
 `agent-edit` is the **write plane** next to [`agent-map`](https://github.com/voku/agent-map) (the read/planning plane):
 
@@ -14,21 +14,72 @@ It consumes one already-produced, versioned `agent-map` plan, revalidates every 
 
 It is **not** an LLM editor, not a workflow engine and not a refactoring recommender. It never calls a model: a quick local fix is authored by the caller as a `source_edit_plan` (see [Direct edits](#direct-edits-quick-fixes-without-a-map)) and proven against the current source like any other plan.
 
-## Where to work in this repository
+Part of the [Agent Loop](https://github.com/voku/agent-loop) toolchain: owns plan validation, transactional publication, receipts and verification; consumes [`agent-map`](https://github.com/voku/agent-map) plans and is called by `agent-loop edit`.
 
-`agent-edit` applies caller-provided or Map-produced plans, not model-invented refactorings. The implementation responsibilities are separated here:
+## Contents
 
-| Concern | Source of truth |
-| --- | --- |
-| Plan parsing and validation | [`src/Plan/`](src/Plan/) and [`src/Capability/`](src/Capability/) |
-| Staging and transactional publication | [`src/Apply/`](src/Apply/) and [`src/EditEngine.php`](src/EditEngine.php) |
-| What a dry run shows | [`src/Preview/`](src/Preview/) and [`src/Cli/`](src/Cli/) |
-| Receipts and deterministic verification | [`src/Receipt/`](src/Receipt/) and [`src/Verify/`](src/Verify/) |
-| Executable regression coverage | [`tests/`](tests/) and [`composer.json`](composer.json) |
+- [Install](#install)
+- [Quickstart](#quickstart)
+- [Map plan workflow](#map-plan-workflow)
+- [Direct edits (quick fixes without a Map)](#direct-edits-quick-fixes-without-a-map)
+- [Using it from an agent](#using-it-from-an-agent)
+- [Capabilities](#capabilities)
+- [Package API](#package-api)
+- [Receipt](#receipt) (residue checks, crash safety and `recover`)
+- [Route benchmark](#route-benchmark)
+- [Boundaries](#boundaries)
+- [Documentation](#documentation)
+- [Part of the Agent Loop toolchain](#part-of-the-agent-loop-toolchain)
+- [Development](#development)
 
-The apply/verify result is not a Contract approval and does not create a Git commit, push or PR.
+## Install
 
-## Use
+```bash
+composer require --dev voku/agent-edit
+```
+
+Requires PHP 8.3 or newer. `voku/agent-map` is installed as a dependency (`vendor/bin/agent-map`). Most Map plans (method, parameter, property and function renames, every removal, method move/copy/scaffold) need a PHPStan-backed Map, so install `phpstan/phpstan` for them; `vendor/bin/agent-map plan-capabilities` lists which backend each plan needs. Direct edits, class rename/move, class-constant rename and class scaffold work without PHPStan.
+
+## Quickstart
+
+A quick local fix needs no Map. Preview it, apply it, verify it (run inside a Git repository):
+
+```bash
+vendor/bin/agent-edit edit src/Calc.php --find='return $a - $b;' --replace='return $a + $b;' --dry-run --diff
+vendor/bin/agent-edit edit src/Calc.php --find='return $a - $b;' --replace='return $a + $b;' --task fix-add
+vendor/bin/agent-edit verify --bundle=.agent-edit/receipts/fix-add
+```
+
+```text
+Direct edit bundle: .agent-edit/receipts/fix-add
+- plan: source_edit_plan
+- target: edit:src/Calc.php
+- status: runner_succeeded
+- execution: .agent-edit/receipts/fix-add/execution.json
+- files: src/Calc.php
+- verify: agent-edit verify --bundle=.agent-edit/receipts/fix-add
+- undo: agent-edit undo --bundle=.agent-edit/receipts/fix-add
+
+Direct edit verification: passed
+- bundle: .agent-edit/receipts/fix-add
+- plan: source_edit_plan@1.0
+- target: edit:src/Calc.php
+- result: .agent-edit/receipts/fix-add/verification-result.json
+```
+
+A change that reaches other files goes through an `agent-map` plan. A class rename works on a structural-only Map (no PHPStan):
+
+```bash
+vendor/bin/agent-map build --root=. --paths=src --out=.agent-map/php-symbols.json
+vendor/bin/agent-map class-rename-plan 'Calc' Calculator --format=json > plan.json   # "status": "safe"
+vendor/bin/agent-edit apply plan.json --task rename-calc                           # renames the class and moves src/Calc.php to src/Calculator.php
+vendor/bin/agent-map build --root=. --paths=src --out=.agent-map/php-symbols.json   # refresh the map
+vendor/bin/agent-edit verify --bundle=.agent-edit/receipts/rename-calc             # Refactor verification: passed, residue: clear
+```
+
+Output abbreviated from real runs (bundle paths shortened to be relative). Add `.agent-edit/` and `.agent-map/` to `.gitignore`.
+
+## Map plan workflow
 
 ```bash
 vendor/bin/agent-map build --root=. --paths=src --out=.agent-map/php-symbols.json
@@ -296,10 +347,56 @@ What it does **not** show is agent effectiveness. It measures no model behaviour
 
 It does not own repository analysis or plan generation (`agent-map`), task approval/workflow state, LLM routing, briefing, durable task evidence or closeout (`agent-loop`), and it never commits or pushes.
 
-## Validation
+## Documentation
+
+- [Real-agent route experiment](docs/route-experiment.md) and its raw results (`docs/*.jsonl`)
+- [Route benchmark source](tools/route-benchmark.php) and [recorded snapshot](tools/route-benchmark.expected.json)
+- [Changelog](CHANGELOG.md)
+- `vendor/bin/agent-edit --help`, `agent-edit schema` (plan JSON Schema), `agent-edit instructions --format=text`
+
+## Part of the Agent Loop toolchain
+
+Each package owns one concern and can be used on its own. [`voku/agent-loop`](https://github.com/voku/agent-loop) composes them into one governed workflow.
+
+| Package | Owns |
+| --- | --- |
+| [agent-loop](https://github.com/voku/agent-loop) | Task Contracts, lifecycle, next actions, validation and review gates |
+| [agent-kanban](https://github.com/voku/agent-kanban) | Git-native Markdown board and card semantics |
+| [agent-session](https://github.com/voku/agent-session) | Per-task working memory, decisions and checkpoints |
+| [agent-map](https://github.com/voku/agent-map) | Read-only repository symbol maps and typed edit plans |
+| **[agent-edit](https://github.com/voku/agent-edit)** | Transactional, verified application of edit plans |
+| [agent-graph](https://github.com/voku/agent-graph) | Deterministic SQLite graph index and runtime |
+| [agent-recall-compiler](https://github.com/voku/agent-recall-compiler) | Bounded task context (Recall) and prompt recipes |
+| [agent-learning](https://github.com/voku/agent-learning) | Reviewable findings, proposals and durable guidance |
+| [agent-skills](https://github.com/voku/agent-skills) | Portable engineering skills for coding agents |
+| [agent-ui](https://github.com/voku/agent-ui) | Local server-rendered control plane for humans |
+| [agent-decision](https://github.com/voku/agent-decision) | Experimental bounded, advisory-only decision helper |
+| [agent-dotfiles](https://github.com/voku/agent-dotfiles) | Shell dotfiles for non-interactive agent shells |
+
+## Development
 
 ```bash
-composer ci
+composer install
+composer ci                              # composer validate --strict, PHPUnit, PHPStan
+php tools/route-benchmark.php --check    # benchmark rows and the README table above must match the snapshot
 ```
 
-PHPStan-backed plans need `phpstan/phpstan` installed so Map can build a `+phpstan` index.
+Tests that need a `+phpstan` Map require `phpstan/phpstan` to be installed. CI also runs `php tools/map-edit-dogfood.php`.
+
+### Where to work in this repository
+
+`agent-edit` applies caller-provided or Map-produced plans, not model-invented refactorings. The implementation responsibilities are separated here:
+
+| Concern | Source of truth |
+| --- | --- |
+| Plan parsing and validation | [`src/Plan/`](src/Plan/) and [`src/Capability/`](src/Capability/) |
+| Staging and transactional publication | [`src/Apply/`](src/Apply/) and [`src/EditEngine.php`](src/EditEngine.php) |
+| What a dry run shows | [`src/Preview/`](src/Preview/) and [`src/Cli/`](src/Cli/) |
+| Receipts and deterministic verification | [`src/Receipt/`](src/Receipt/) and [`src/Verify/`](src/Verify/) |
+| Executable regression coverage | [`tests/`](tests/) and [`composer.json`](composer.json) |
+
+The apply/verify result is not a Contract approval and does not create a Git commit, push or PR.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
