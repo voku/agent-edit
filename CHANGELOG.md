@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 0.8.3 - 2026-12-01
+
+### Changed
+
+- Accept `voku/agent-map` `^0.26.0` (`--if-exists`, `--with-search`, `--backend=existing`).
+
 ## 0.8.2 - 2026-11-22
 
 ### Changed
