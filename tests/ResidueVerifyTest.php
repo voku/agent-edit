@@ -6,7 +6,9 @@ namespace voku\AgentEdit\Tests;
 
 use PHPUnit\Framework\TestCase;
 use voku\AgentEdit\Cli\CliApplication;
+use voku\AgentEdit\Cli\VerifyCommand;
 use voku\AgentEdit\EditEngine;
+use voku\AgentEdit\Failure\InvalidInputFailure;
 use voku\AgentEdit\Receipt\ApplyRequest;
 use voku\AgentEdit\Tests\Support\CachedAgentMapBuilder;
 use voku\AgentEdit\Verify\ResidueCheck;
@@ -170,6 +172,83 @@ final class ResidueVerifyTest extends TestCase
 
         self::assertSame(0, $accepted);
         self::assertStringContainsString('- residue: accepted', $acceptedOutput);
+    }
+
+    public function testAMentionInAnUnchangedProjectionIsExcludedWhileTheSameMentionInProjectDocsBlocks(): void
+    {
+        // An installed skill copy and the project's own docs mention the old symbol the same way. Only the caller can
+        // prove the skill is an unchanged package copy; its mention must not block, the project doc's still must (voku/agent-loop#1710).
+        $this->commitSkillCopy("Call `Service::oldName()` to start.\n");
+        $engine = new EditEngine();
+        $engine->applyWithReceipt($this->request('RES-PROJ'));
+        $this->refreshMap();
+
+        $blocked = $engine->verify($this->root, '.agent-edit/receipts/RES-PROJ', $this->mapPath, '.', null, ['.claude/skills/review/']);
+
+        self::assertSame('incomplete', $blocked['status']);
+        self::assertSame(['open', 2, 1], [$blocked['residue']['status'], $blocked['residue']['open'], $blocked['residue']['excluded']]);
+        self::assertSame(['README.md', 'templates/page.html.twig'], array_column($blocked['residue']['references'], 'path'));
+        self::assertSame(['.claude/skills/review'], $blocked['residue']['unchanged_projections']);
+
+        file_put_contents($this->root . '/README.md', "Call `Service::newName()` to start.\n");
+        file_put_contents($this->root . '/templates/page.html.twig', "{{ service.newName() }}\n");
+        $clear = $engine->verify($this->root, '.agent-edit/receipts/RES-PROJ', $this->mapPath, '.', null, ['.claude/skills/review']);
+
+        self::assertSame('passed', $clear['status']);
+        self::assertSame(['clear', 0, 1], [$clear['residue']['status'], $clear['residue']['open'], $clear['residue']['excluded']]);
+
+        $unproven = $engine->verify($this->root, '.agent-edit/receipts/RES-PROJ', $this->mapPath);
+
+        self::assertSame('incomplete', $unproven['status'], 'without the caller\'s proof the skill copy is ordinary residue');
+        self::assertSame(['.claude/skills/review/rules/flow.md'], array_column($unproven['residue']['references'], 'path'));
+        self::assertArrayNotHasKey('excluded', $unproven['residue']);
+    }
+
+    public function testTheVerifyCommandTakesUnchangedProjectionsOnlyFromItsEmbeddingHost(): void
+    {
+        $this->commitSkillCopy("Call `Service::oldName()` to start.\n");
+        file_put_contents($this->root . '/README.md', "Call `Service::newName()` to start.\n");
+        file_put_contents($this->root . '/templates/page.html.twig', "{{ service.newName() }}\n");
+        exec('cd ' . escapeshellarg($this->root) . ' && git -c user.email=t@example.invalid -c user.name=t commit -qam docs');
+        (new EditEngine())->applyWithReceipt($this->request('RES-HOST'));
+        $this->refreshMap();
+
+        ob_start();
+        $exit = (new VerifyCommand($this->root, new EditEngine(), ['.claude/skills/review']))->run(['--bundle=.agent-edit/receipts/RES-HOST', '--map-index=' . $this->mapPath]);
+        $output = (string) ob_get_clean();
+
+        self::assertSame(0, $exit, $output);
+        self::assertStringContainsString('- residue: clear (open 0, historical 1, excluded in unchanged projections 1)', $output);
+
+        ob_start();
+        $optionExit = (new VerifyCommand($this->root))->run(['--bundle=.agent-edit/receipts/RES-HOST', '--map-index=' . $this->mapPath, '--unchanged-projection=.claude/skills/review']);
+        ob_end_clean();
+
+        self::assertSame(2, $optionExit, 'there is no CLI option to exclude residue');
+    }
+
+    public function testAnUnchangedProjectionMustBeRepositoryRelative(): void
+    {
+        $engine = new EditEngine();
+        $engine->applyWithReceipt($this->request('RES-PATH'));
+        $this->refreshMap();
+
+        foreach (['/etc', '../outside', 'docs/../README.md', ''] as $path) {
+            try {
+                $engine->verify($this->root, '.agent-edit/receipts/RES-PATH', $this->mapPath, '.', null, [$path]);
+                self::fail('accepted unchanged projection path: ' . $path);
+            } catch (InvalidInputFailure) {
+                self::assertFileDoesNotExist($this->root . '/.agent-edit/receipts/RES-PATH/' . EditEngine::VERIFICATION_FILE);
+            }
+        }
+    }
+
+    private function commitSkillCopy(string $content): void
+    {
+        mkdir($this->root . '/.claude/skills/review/rules', 0o775, true);
+        file_put_contents($this->root . '/.claude/skills/review/rules/flow.md', $content);
+        exec('cd ' . escapeshellarg($this->root) . ' && git add -A && git -c user.email=t@example.invalid -c user.name=t commit -qm skill', $out, $exit);
+        self::assertSame(0, $exit, implode("\n", $out));
     }
 
     /** @return array<string, mixed> */

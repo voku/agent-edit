@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Added
+
+- `EditEngine::verify()` and the `VerifyCommand` constructor accept `unchangedProjections`: repository-relative generated copies, such as installed agent skills, that the embedding host proved unchanged from their owning package. Residue mentions inside them no longer make verify `incomplete`; the result records them as `residue.excluded` and `residue.unchanged_projections`. Without this, an unrelated example in an installed skill blocked a consumer's rename (voku/agent-loop#1710). There is no CLI option, because only the host can prove a copy unchanged; locally edited copies and project docs are still scanned.
+
 ## 0.8.3 - 2026-12-01
 
 ### Changed

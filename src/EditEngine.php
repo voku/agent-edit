@@ -1106,19 +1106,25 @@ final readonly class EditEngine
      * Verifies one applied receipt bundle against current source and a refreshed Map, and persists
      * `verification-result.json` into the bundle. All inputs must stay inside the repository root.
      *
+     * @param list<string> $unchangedProjections repository-relative paths (files or directories) the caller proved are
+     *                                           unchanged generated copies owned by another package, such as installed
+     *                                           skills; residue mentions inside them are excluded and recorded
      * @return array<string, mixed> the verification result document
      */
-    public function verify(string $repositoryRoot, string $bundle, ?string $mapIndex = null, string $mapRoot = '.', ?string $acceptResidue = null): array
+    public function verify(string $repositoryRoot, string $bundle, ?string $mapIndex = null, string $mapRoot = '.', ?string $acceptResidue = null, array $unchangedProjections = []): array
     {
         // Held from the pending-journal check through reading the receipt and persisting the verdict.
         return $this->withBundleLock(
             $this->existingBundle($repositoryRoot, $bundle),
-            fn (): array => $this->verifyUnderBundleLock($repositoryRoot, $bundle, $mapIndex, $mapRoot, $acceptResidue),
+            fn (): array => $this->verifyUnderBundleLock($repositoryRoot, $bundle, $mapIndex, $mapRoot, $acceptResidue, $unchangedProjections),
         );
     }
 
-    /** @return array<string, mixed> */
-    private function verifyUnderBundleLock(string $repositoryRoot, string $bundle, ?string $mapIndex = null, string $mapRoot = '.', ?string $acceptResidue = null): array
+    /**
+     * @param list<string> $unchangedProjections
+     * @return array<string, mixed>
+     */
+    private function verifyUnderBundleLock(string $repositoryRoot, string $bundle, ?string $mapIndex, string $mapRoot, ?string $acceptResidue, array $unchangedProjections): array
     {
         $root = realpath($repositoryRoot);
         if (!is_string($root)) {
@@ -1148,11 +1154,41 @@ final readonly class EditEngine
         $mapIndexPath = $this->insideExisting($root, $mapIndex ?? MapArtifactPaths::forProject($root)->indexJson(), 'map index', false);
         $mapRootPath = $this->insideExisting($root, $mapRoot, 'map root', true);
         $result = $verifier->verify($bundlePath, $mapIndexPath, $mapRootPath);
-        $result = (new ResidueCheck())->apply($result, $this->boundPlan($receipt), $mapRootPath, $acceptResidue);
+        $result = (new ResidueCheck())->apply(
+            $result,
+            $this->boundPlan($receipt),
+            $mapRootPath,
+            $acceptResidue,
+            $this->projectionsUnderMapRoot($root, $mapRootPath, $unchangedProjections),
+        );
         $result = (new ImportResidueCheck())->apply($result, $this->boundPlan($receipt), $mapRootPath, $acceptResidue);
         $this->writeAtomically($verificationPath, $this->json($result));
 
         return $result;
+    }
+
+    /**
+     * Re-expresses repository-relative projection paths relative to the scanned map root; paths outside it hold no
+     * scanned file and are dropped.
+     *
+     * @param list<string> $paths
+     * @return list<string>
+     */
+    private function projectionsUnderMapRoot(string $root, string $mapRootPath, array $paths): array
+    {
+        $prefix = $mapRootPath === $root ? '' : substr($mapRootPath, strlen($root) + 1) . '/';
+        $relative = [];
+        foreach ($paths as $path) {
+            $path = rtrim(str_replace('\\', '/', $path), '/');
+            if ($path === '' || preg_match('~^/|^[A-Za-z]:|(^|/)\.\.?(/|$)~', $path) === 1) {
+                throw new InvalidInputFailure('Unchanged projection path must be repository-relative: ' . $path, FailureCode::Usage);
+            }
+            if ($prefix === '' || str_starts_with($path, $prefix)) {
+                $relative[] = substr($path, strlen($prefix));
+            }
+        }
+
+        return array_values(array_unique($relative));
     }
 
     /**
