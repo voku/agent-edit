@@ -14,6 +14,10 @@ use voku\AgentMap\Reference\ReferenceTarget;
  * The PHP edit is proven by the plan; text mentions are not provable. They are therefore residue: a
  * verification that otherwise passed is `incomplete` while non-historical mentions remain, until the
  * mentions are fixed (by a separate cleanup) or accepted with a recorded reason.
+ *
+ * Mentions inside an unchanged projection are not residue: such a path is a generated copy, for example an installed
+ * skill, that the caller proved unchanged from its owning package. Editing it would only diverge from that owner, so
+ * its mentions are counted as `excluded`, and the paths are recorded in the result.
  */
 final readonly class ResidueCheck
 {
@@ -31,9 +35,11 @@ final readonly class ResidueCheck
     /**
      * @param array<string, mixed> $result verification result of the plan-type verifier
      * @param array<string, mixed> $plan the immutable plan bound by the receipt
+     * @param list<string> $unchangedProjections paths relative to $projectRoot (files or directories) the caller proved
+     *                                           are unchanged generated copies owned by another package
      * @return array<string, mixed> the result, with a `residue` block for supported plan types
      */
-    public function apply(array $result, array $plan, string $projectRoot, ?string $disposition): array
+    public function apply(array $result, array $plan, string $projectRoot, ?string $disposition, array $unchangedProjections = []): array
     {
         $targets = $this->targets($plan);
         if ($targets === []) {
@@ -41,8 +47,13 @@ final readonly class ResidueCheck
         }
 
         $report = $this->scanner->scan($projectRoot, ...$targets);
-        $open = array_values(array_filter($report->references, static fn (NonPhpReference $reference): bool => !$reference->historical));
-        $historical = count($report->references) - count($open);
+        $references = array_values(array_filter(
+            $report->references,
+            static fn (NonPhpReference $reference): bool => !self::insideAny($reference->path, $unchangedProjections),
+        ));
+        $excluded = count($report->references) - count($references);
+        $open = array_values(array_filter($references, static fn (NonPhpReference $reference): bool => !$reference->historical));
+        $historical = count($references) - count($open);
         // A capped scanner may still have been injected: references it did not return cannot be proven historical.
         $unlisted = $report->total - count($report->references);
         $truncated = $unlisted > 0 || count($open) > self::MAX_LISTED;
@@ -58,13 +69,26 @@ final readonly class ResidueCheck
                 static fn (NonPhpReference $reference): array => $reference->toArray(),
                 array_slice($open, 0, self::MAX_LISTED),
             ),
-        ] + ($status === 'accepted' ? ['disposition' => $disposition] : []);
+        ] + ($status === 'accepted' ? ['disposition' => $disposition] : [])
+            + ($unchangedProjections !== [] ? ['excluded' => $excluded, 'unchanged_projections' => $unchangedProjections] : []);
 
         if ($status === 'open' && ($result['status'] ?? null) === 'passed') {
             $result['status'] = 'incomplete';
         }
 
         return $result;
+    }
+
+    /** @param list<string> $paths */
+    private static function insideAny(string $path, array $paths): bool
+    {
+        foreach ($paths as $candidate) {
+            if ($path === $candidate || str_starts_with($path, $candidate . '/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

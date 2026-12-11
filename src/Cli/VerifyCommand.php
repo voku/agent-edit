@@ -12,9 +12,14 @@ use voku\AgentEdit\Failure\InvalidInputFailure;
 /** CLI adapter over `EditEngine::verify()`. */
 final readonly class VerifyCommand
 {
+    /**
+     * @param list<string> $unchangedProjections repository-relative generated copies an embedding host proved unchanged
+     *                                           from their owning package; there is deliberately no CLI option for it
+     */
     public function __construct(
         private string $projectRoot,
         private EditEngine $engine = new EditEngine(),
+        private array $unchangedProjections = [],
     ) {
     }
 
@@ -34,7 +39,7 @@ final readonly class VerifyCommand
         try {
             $options = $this->options($tokens);
             $json = $options['format'] === 'json';
-            $result = $this->engine->verify($this->projectRoot, $options['bundle'], $options['map_index'], $options['map_root'], $options['accept_residue']);
+            $result = $this->engine->verify($this->projectRoot, $options['bundle'], $options['map_index'], $options['map_root'], $options['accept_residue'], $this->unchangedProjections);
         } catch (Throwable $exception) {
             if ($json) {
                 echo FailureReport::encode(['schema_version' => '1.0', 'command' => 'verify', 'ok' => false, 'error' => FailureReport::describe($exception)]);
@@ -99,7 +104,8 @@ final readonly class VerifyCommand
         }
         echo '- target: ' . (string) ($plan['target_id'] ?? '') . "\n";
         if ($residue !== []) {
-            echo '- residue: ' . (string) ($residue['status'] ?? '') . ' (open ' . (int) ($residue['open'] ?? 0) . ', historical ' . (int) ($residue['historical'] ?? 0) . ")\n";
+            $excluded = isset($residue['excluded']) ? ', excluded in unchanged projections ' . (int) $residue['excluded'] : '';
+            echo '- residue: ' . (string) ($residue['status'] ?? '') . ' (open ' . (int) ($residue['open'] ?? 0) . ', historical ' . (int) ($residue['historical'] ?? 0) . $excluded . ")\n";
             foreach (array_slice(is_array($residue['references'] ?? null) ? $residue['references'] : [], 0, 10) as $reference) {
                 if (is_array($reference)) {
                     echo '  - ' . (string) ($reference['path'] ?? '') . ':' . (int) ($reference['line'] ?? 0) . ' [' . (string) ($reference['confidence'] ?? '') . '] ' . (string) ($reference['matched'] ?? '') . "\n";
