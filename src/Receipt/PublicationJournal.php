@@ -246,7 +246,7 @@ final class PublicationJournal
                     $before === $after && $current === $after => self::STATE_UNCHANGED,
                     $current === $after => self::STATE_AFTER,
                     $current === $before => self::STATE_BEFORE,
-                    $current === null && $before !== null && self::displacedBackup($absolute, $before, self::preexisting($entry)) => self::STATE_DISPLACED,
+                    $current === null && self::displacedBackup($absolute, $before, self::preexisting($entry)) => self::STATE_DISPLACED,
                     default => self::STATE_UNEXPECTED,
                 };
             }
