@@ -1147,8 +1147,6 @@ final readonly class EditEngine
         if (!is_string($root)) {
             throw new RuntimeException('Project root not found: ' . $repositoryRoot);
         }
-        // Before the verifier is chosen, so the same paths are refused whether or not this plan type scans residue.
-        $unchangedProjections = $this->normalizedProjections($unchangedProjections);
         $bundlePath = $this->insideExisting($root, $bundle, 'bundle', true);
         $this->assertNoPendingPublication($bundlePath);
         // A failed attempt must never leave an earlier successful verdict available to bundle consumers.
@@ -1156,6 +1154,8 @@ final readonly class EditEngine
         if ((file_exists($verificationPath) || is_link($verificationPath)) && !@unlink($verificationPath)) {
             throw new RuntimeException('Unable to invalidate previous refactor verification result.');
         }
+        // Before the verifier is chosen, so the same paths are refused whether or not this plan type scans residue.
+        $unchangedProjections = $this->normalizedProjections($unchangedProjections);
         $receipt = $this->readReceipt($bundlePath . '/' . self::RECEIPT_FILE);
         $runner = $receipt['runner']['name'] ?? null;
         $capability = is_string($runner) ? $this->capabilities->findByRunner($runner) : null;
@@ -1172,6 +1172,7 @@ final readonly class EditEngine
         }
         $mapIndexPath = $this->insideExisting($root, $mapIndex ?? MapArtifactPaths::forProject($root)->indexJson(), 'map index', false);
         $mapRootPath = $this->insideExisting($root, $mapRoot, 'map root', true);
+        $this->assertRecordedMapRoot($receipt, $root, $mapRootPath);
         $result = $verifier->verify($bundlePath, $mapIndexPath, $mapRootPath);
         $projections = $this->projectionsUnderMapRoot($root, $mapRootPath, $unchangedProjections);
         $result = (new ResidueCheck())->apply($result, $this->boundPlan($receipt), $mapRootPath, $acceptResidue, array_keys($projections));
@@ -1183,6 +1184,24 @@ final readonly class EditEngine
         $this->writeAtomically($verificationPath, $this->json($result));
 
         return $result;
+    }
+
+    /**
+     * A receipt that records a nested map root names its changed files relative to that root once verification
+     * strips the prefix. Verifying against any other tree would then judge files the apply never touched.
+     *
+     * @param array<string, mixed> $receipt
+     */
+    private function assertRecordedMapRoot(array $receipt, string $root, string $mapRootPath): void
+    {
+        if (!array_key_exists('map_root', $receipt)) {
+            return;
+        }
+        $recorded = $receipt['map_root'];
+        $actual = $mapRootPath === $root ? '' : str_replace('\\', '/', substr($mapRootPath, strlen($root) + 1));
+        if (!is_string($recorded) || $recorded !== $actual) {
+            throw new RuntimeException('Verification map root ' . ($actual === '' ? '.' : $actual) . ' does not match the map root the bundle was applied under: ' . (is_string($recorded) ? $recorded : 'invalid') . '.');
+        }
     }
 
     /**

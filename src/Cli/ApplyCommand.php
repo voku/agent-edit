@@ -78,7 +78,10 @@ final readonly class ApplyCommand
                 // No binary name: an embedding host runs its own verify entry point on the same bundle.
                 echo '- next: refresh the Map, then verify --bundle=' . $this->projectRelative($receipt->bundleDirectory) . "\n";
             } elseif ($receipt->succeeded()) {
-                echo "- next: apply the same plan without --dry-run\n";
+                // A stdin plan was staged into this bundle; sending it again would collide with the bundle it named.
+                echo $staged !== null
+                    ? '- next: apply ' . $this->projectRelative($staged['plan']) . " without --dry-run\n"
+                    : "- next: apply the same plan without --dry-run\n";
             }
             if ($request['dry_run']) {
                 foreach ($receipt->plannedChanges as $change) {

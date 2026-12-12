@@ -67,6 +67,43 @@ final class UnchangedProjectionPathsTest extends TestCase
         }
     }
 
+    public function testAnInvalidProjectionPathStillInvalidatesAnEarlierPassedVerdict(): void
+    {
+        $engine = $this->applyRename($this->root);
+        $verdict = $this->root . '/.agent-edit/receipts/rename/' . EditEngine::VERIFICATION_FILE;
+        self::assertSame('passed', $engine->verify($this->root, '.agent-edit/receipts/rename', $this->root . '/map.json', '.', null, ['generated/skill'])['status']);
+        self::assertFileExists($verdict);
+
+        try {
+            $engine->verify($this->root, '.agent-edit/receipts/rename', $this->root . '/map.json', '.', null, ['/etc']);
+            self::fail('an absolute projection path was accepted');
+        } catch (InvalidInputFailure) {
+        }
+
+        self::assertFileDoesNotExist($verdict, 'a refused verify must not leave the earlier passed verdict behind');
+    }
+
+    public function testANestedBundleIsVerifiedOnlyUnderTheMapRootItWasAppliedUnder(): void
+    {
+        $engine = $this->applyRename($this->root . '/sub');
+        mkdir($this->root . '/other', 0o775, true);
+
+        try {
+            $engine->verify($this->root, '.agent-edit/receipts/rename', $this->root . '/sub/map.json', 'other', null, ['sub/generated/skill']);
+            self::fail('a bundle applied under sub was verified against other');
+        } catch (RuntimeException $failure) {
+            self::assertStringContainsString('does not match the map root the bundle was applied under: sub', $failure->getMessage());
+        }
+        try {
+            $engine->verify($this->root, '.agent-edit/receipts/rename', $this->root . '/sub/map.json', '.', null, ['sub/generated/skill']);
+            self::fail('a bundle applied under sub was verified against the repository root');
+        } catch (RuntimeException $failure) {
+            self::assertStringContainsString('Verification map root . does not match', $failure->getMessage());
+        }
+
+        self::assertSame('passed', $engine->verify($this->root, '.agent-edit/receipts/rename', $this->root . '/sub/map.json', 'sub/', null, ['sub/generated/skill'])['status']);
+    }
+
     public function testRepeatedSeparatorsAndDotSegmentsNameTheSameProjection(): void
     {
         $engine = $this->applyRename($this->root);

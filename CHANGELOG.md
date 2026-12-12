@@ -11,14 +11,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `tools/standalone-consumer-acceptance.php` installs agent-edit into a fresh Git project through Composer and proves the ticket-free path with the installed binaries only: structural class rename without `--task`, PHPStan-backed method rename under a plain label, Map-free direct edit, and stale / `review_required` / `blocked` refusals that change no source. No agent-loop package or state is present. The recorded run against the published 0.8.4 is in `docs/standalone-consumer-acceptance.md` (#91). CI runs it against the checkout installed as a package.
-- The text output of `agent-edit apply` names the next step: `- next: apply the same plan without --dry-run` after a dry run, and `- next: refresh the Map, then verify --bundle=<bundle>` after a real Map-plan apply. The first line is unchanged, so hosts that read the bundle path from it are unaffected.
+- The text output of `agent-edit apply` names the next step: `- next: apply the same plan without --dry-run` after a dry run (for a plan read from stdin, the plan file staged in the bundle, since the same bytes on stdin would name the existing bundle), and `- next: refresh the Map, then verify --bundle=<bundle>` after a real Map-plan apply. The first line is unchanged, so hosts that read the bundle path from it are unaffected.
 - `agent-edit instructions` states that `--task` only names the receipt bundle and that no ticket, task or workflow state is needed.
 
 ### Fixed
 
-- A Map plan applied with a nested `--map-root` inside a Git repository can be verified. Git reports `changed_files` relative to the repository root while the plan names paths relative to the map root, so `verify` always failed with "changed_files do not exactly match plan scope". The receipt now records the nested root as `map_root` and the verifiers compare in the plan's frame; a changed file outside the map root fails closed. Receipts without a nested map root are unchanged.
+- A Map plan applied with a nested `--map-root` inside a Git repository can be verified. Git reports `changed_files` relative to the repository root while the plan names paths relative to the map root, so `verify` always failed with "changed_files do not exactly match plan scope". The receipt now records the nested root as `map_root` and the verifiers compare in the plan's frame; a changed file outside the map root fails closed, and `verify` refuses a `--map-root` other than the recorded one. Receipts without a nested map root are unchanged.
 - `unchangedProjections` (#94):
-  - the paths are validated before the verifier is chosen, so an absolute or escaping path is refused for a direct-edit bundle too;
+  - the paths are validated before the verifier is chosen, so an absolute or escaping path is refused for a direct-edit bundle too; the earlier verdict is removed first, so a refused call leaves no `passed` result behind;
   - repeated separators, `.` segments and backslashes are normalized before matching, so `.claude//skills/review` excludes the same files as `.claude/skills/review`; a path that names the repository itself is refused;
   - with a nested map root, `residue.unchanged_projections` records the repository-relative paths that applied instead of map-root-relative ones.
 
