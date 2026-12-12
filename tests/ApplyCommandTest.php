@@ -62,6 +62,18 @@ PHP);
         rmdir($this->root);
     }
 
+    public function testARealApplyNamesTheNextStepAndTheBundleVerifyTakes(): void
+    {
+        // The JSON form carries next_action; a text reader needs the same step (voku/agent-edit#91).
+        ob_start();
+        $exit = (new CliApplication($this->root))->run(['agent-edit', 'apply', $this->planPath, '--task=REFACTOR-NEXT', '--map-index=' . $this->mapPath]);
+        $output = (string) ob_get_clean();
+
+        self::assertSame(0, $exit, $output);
+        self::assertStringContainsString('Refactor execution bundle prepared:', $output, 'embedding hosts read the bundle path from this line');
+        self::assertStringContainsString('- next: refresh the Map, then verify --bundle=.agent-edit/receipts/REFACTOR-NEXT', $output);
+    }
+
     public function testCliApplicationRoutesApplyDryRun(): void
     {
         $before = (string) file_get_contents($this->root . '/src/Service.php');
@@ -79,7 +91,9 @@ PHP);
 
         self::assertSame(0, $exit);
         self::assertStringContainsString('Refactor execution bundle prepared:', $output);
+        self::assertStringContainsString('- next: apply the same plan without --dry-run', $output);
         self::assertSame($before, file_get_contents($this->root . '/src/Service.php'));
+
 
         $execution = $this->execution('REFACTOR-DRY');
         self::assertSame('prepared', $execution['status']);

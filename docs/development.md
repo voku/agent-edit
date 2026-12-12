@@ -6,7 +6,7 @@ composer ci                              # composer validate --strict, PHPUnit, 
 php tools/route-benchmark.php --check    # benchmark rows and the README table must match the snapshot
 ```
 
-Tests that need a `+phpstan` Map require `phpstan/phpstan` to be installed. CI also runs `php tools/map-edit-dogfood.php`.
+Tests that need a `+phpstan` Map require `phpstan/phpstan` to be installed. CI also runs `php tools/map-edit-dogfood.php`. `php tools/standalone-consumer-acceptance.php` proves the installed-package path in a fresh consumer without agent-loop: see [Standalone consumer acceptance](standalone-consumer-acceptance.md).
 
 ## Where to work in this repository
 
