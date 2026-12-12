@@ -86,7 +86,7 @@ final readonly class MethodRemovalVerifier implements BundleVerifier
                 if (!is_string($path) || $path === '') {
                     throw new RuntimeException('Method removal execution contains invalid changed_files evidence.');
                 }
-                $actualChanged[] = $this->relativePath($path);
+                $actualChanged[] = $this->relativePath(ChangedFileScope::mapRelative($execution, $path));
             }
             $actualChanged = array_values(array_unique($actualChanged));
             sort($actualChanged, SORT_STRING);
