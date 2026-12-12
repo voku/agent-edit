@@ -21,3 +21,9 @@ Tests that need a `+phpstan` Map require `phpstan/phpstan` to be installed. CI a
 | Executable regression coverage | [`tests/`](../tests/) and [`composer.json`](../composer.json) |
 
 The apply/verify result is not a Contract approval and does not create a Git commit, push or PR.
+
+## Releases
+
+Releases are marker-driven: `.github/workflows/release-tag.yml` tags `.release/<version>.json`'s `target_sha` once the marker reaches `main`. The target must contain the version's `CHANGELOG.md` section and may differ from `main` only in `.release/*.json`. Existing tags are immutable.
+
+A release can ship in the pull request that makes it. Commit the change with its `## <version> - <date>` CHANGELOG section first, then add a second commit with `.release/<version>.json` naming that first commit, and merge with a merge commit. If other work reaches `main` before the merge, the workflow refuses to tag and says so; point a follow-up marker at the new `main` commit instead.
