@@ -11,6 +11,7 @@
 | [Route benchmark](route-benchmark.md) | How the README benchmark is measured and what it does and does not show |
 | [Route experiment](route-experiment.md) | Real-agent runs 1–8 and raw results ([`route-experiment.results.jsonl`](route-experiment.results.jsonl), [`route-experiment.loop.results.jsonl`](route-experiment.loop.results.jsonl)) |
 | [Boundaries](boundaries.md) | What agent-edit owns and what it never does |
+| [Standalone consumer acceptance](standalone-consumer-acceptance.md) | Installed-package proof without agent-loop or a ticket, with the recorded run |
 | [Development](development.md) | `composer ci`, benchmark check, where code lives |
 
 Benchmark source: [`tools/route-benchmark.php`](../tools/route-benchmark.php) and [recorded snapshot](../tools/route-benchmark.expected.json). Release history: [CHANGELOG](../CHANGELOG.md).

@@ -282,7 +282,7 @@ final readonly class EditEngine
                     'model_input_tokens' => 0,
                     'model_tool_calls' => 0,
                 ],
-            ] + $observed + ($request->dryRun ? ['planned_changes' => $preview['changes']] : [])));
+            ] + $this->nestedMapRoot($request) + $observed + ($request->dryRun ? ['planned_changes' => $preview['changes']] : [])));
         } catch (Throwable $writeFailure) {
             // The apply outcome stays the primary signal: a failed attempt's real error is never replaced by the
             // receipt problem, and a published edit without a receipt is reported as exactly that.
@@ -892,7 +892,24 @@ final readonly class EditEngine
                 'model_input_tokens' => 0,
                 'model_tool_calls' => 0,
             ],
-        ];
+        ] + ($mapDigest !== null ? $this->nestedMapRoot($request) : []);
+    }
+
+    /**
+     * A Map plan names paths relative to its map root, Git observes them relative to the repository root. Only a
+     * nested map root needs recording; the common receipt stays unchanged.
+     *
+     * @return array{map_root?: string} the map root relative to the repository root
+     */
+    private function nestedMapRoot(ApplyRequest $request): array
+    {
+        $root = realpath($request->repositoryRoot);
+        $mapRoot = realpath($request->mapRoot);
+        if (!is_string($root) || !is_string($mapRoot) || $mapRoot === $root || !str_starts_with($mapRoot, $root . DIRECTORY_SEPARATOR)) {
+            return [];
+        }
+
+        return ['map_root' => str_replace('\\', '/', substr($mapRoot, strlen($root) + 1))];
     }
 
     /** @return array{files: list<array{path: string, before_sha256: string|null, after_sha256: string, edits: int}>, acknowledged_api_changes: list<string>} */
@@ -1137,6 +1154,8 @@ final readonly class EditEngine
         if ((file_exists($verificationPath) || is_link($verificationPath)) && !@unlink($verificationPath)) {
             throw new RuntimeException('Unable to invalidate previous refactor verification result.');
         }
+        // Before the verifier is chosen, so the same paths are refused whether or not this plan type scans residue.
+        $unchangedProjections = $this->normalizedProjections($unchangedProjections);
         $receipt = $this->readReceipt($bundlePath . '/' . self::RECEIPT_FILE);
         $runner = $receipt['runner']['name'] ?? null;
         $capability = is_string($runner) ? $this->capabilities->findByRunner($runner) : null;
@@ -1153,14 +1172,14 @@ final readonly class EditEngine
         }
         $mapIndexPath = $this->insideExisting($root, $mapIndex ?? MapArtifactPaths::forProject($root)->indexJson(), 'map index', false);
         $mapRootPath = $this->insideExisting($root, $mapRoot, 'map root', true);
+        $this->assertRecordedMapRoot($receipt, $root, $mapRootPath);
         $result = $verifier->verify($bundlePath, $mapIndexPath, $mapRootPath);
-        $result = (new ResidueCheck())->apply(
-            $result,
-            $this->boundPlan($receipt),
-            $mapRootPath,
-            $acceptResidue,
-            $this->projectionsUnderMapRoot($root, $mapRootPath, $unchangedProjections),
-        );
+        $projections = $this->projectionsUnderMapRoot($root, $mapRootPath, $unchangedProjections);
+        $result = (new ResidueCheck())->apply($result, $this->boundPlan($receipt), $mapRootPath, $acceptResidue, array_keys($projections));
+        if (isset($result['residue']['unchanged_projections'])) {
+            // Matching ran on map-root-relative paths; the evidence names them as the caller and the docs do.
+            $result['residue']['unchanged_projections'] = array_values($projections);
+        }
         $result = (new ImportResidueCheck())->apply($result, $this->boundPlan($receipt), $mapRootPath, $acceptResidue);
         $this->writeAtomically($verificationPath, $this->json($result));
 
@@ -1168,27 +1187,67 @@ final readonly class EditEngine
     }
 
     /**
-     * Re-expresses repository-relative projection paths relative to the scanned map root; paths outside it hold no
-     * scanned file and are dropped.
+     * A receipt that records a nested map root names its changed files relative to that root once verification
+     * strips the prefix. Verifying against any other tree would then judge files the apply never touched.
+     *
+     * @param array<string, mixed> $receipt
+     */
+    private function assertRecordedMapRoot(array $receipt, string $root, string $mapRootPath): void
+    {
+        if (!array_key_exists('map_root', $receipt)) {
+            return;
+        }
+        $recorded = $receipt['map_root'];
+        $actual = $mapRootPath === $root ? '' : str_replace('\\', '/', substr($mapRootPath, strlen($root) + 1));
+        if (!is_string($recorded) || $recorded !== $actual) {
+            throw new RuntimeException('Verification map root ' . ($actual === '' ? '.' : $actual) . ' does not match the map root the bundle was applied under: ' . (is_string($recorded) ? $recorded : 'invalid') . '.');
+        }
+    }
+
+    /**
+     * Validates and canonicalises the caller's projection paths: forward slashes, no repeated separators, no `.`
+     * segments, no trailing slash. A path that is absolute, escapes the repository or names the repository itself is
+     * refused for every plan type, including those whose verifier never scans residue.
+     *
+     * @param array<array-key, mixed> $paths
+     * @return list<string> repository-relative paths
+     */
+    private function normalizedProjections(array $paths): array
+    {
+        $normalized = [];
+        foreach ($paths as $path) {
+            if (!is_string($path)) {
+                throw new InvalidInputFailure('Unchanged projection path must be a repository-relative string.', FailureCode::Usage);
+            }
+            $candidate = str_replace('\\', '/', $path);
+            $segments = array_values(array_filter(explode('/', $candidate), static fn (string $segment): bool => $segment !== '' && $segment !== '.'));
+            if ($segments === [] || str_starts_with($candidate, '/') || preg_match('~^[A-Za-z]:~', $candidate) === 1 || in_array('..', $segments, true)) {
+                throw new InvalidInputFailure('Unchanged projection path must be repository-relative: ' . $path, FailureCode::Usage);
+            }
+            $normalized[] = implode('/', $segments);
+        }
+
+        return array_values(array_unique($normalized));
+    }
+
+    /**
+     * Re-expresses normalized repository-relative projection paths relative to the scanned map root; paths outside it
+     * hold no scanned file and are dropped.
      *
      * @param list<string> $paths
-     * @return list<string>
+     * @return array<string, string> map-root-relative path => repository-relative path
      */
     private function projectionsUnderMapRoot(string $root, string $mapRootPath, array $paths): array
     {
         $prefix = $mapRootPath === $root ? '' : substr($mapRootPath, strlen($root) + 1) . '/';
         $relative = [];
         foreach ($paths as $path) {
-            $path = rtrim(str_replace('\\', '/', $path), '/');
-            if ($path === '' || preg_match('~^/|^[A-Za-z]:|(^|/)\.\.?(/|$)~', $path) === 1) {
-                throw new InvalidInputFailure('Unchanged projection path must be repository-relative: ' . $path, FailureCode::Usage);
-            }
             if ($prefix === '' || str_starts_with($path, $prefix)) {
-                $relative[] = substr($path, strlen($prefix));
+                $relative[substr($path, strlen($prefix))] = $path;
             }
         }
 
-        return array_values(array_unique($relative));
+        return $relative;
     }
 
     /**

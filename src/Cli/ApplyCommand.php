@@ -64,6 +64,8 @@ final readonly class ApplyCommand
 
                 return $receipt->succeeded() ? 0 : 1;
             }
+            $applied = !$request['dry_run'] && $receipt->succeeded();
+            // Embedding hosts read the bundle path from this line, so its wording is stable for dry-run and apply alike.
             echo ($direct ? 'Direct edit bundle: ' : 'Refactor execution bundle prepared: ') . "{$receipt->bundleDirectory}\n";
             echo '- plan: ' . ($receipt->planType !== '' ? $receipt->planType : 'unknown') . "\n";
             echo '- target: ' . ($receipt->targetId !== '' ? $receipt->targetId : 'unknown') . "\n";
@@ -71,6 +73,15 @@ final readonly class ApplyCommand
             echo "- execution: {$receipt->receiptPath}\n";
             if ($direct) {
                 $this->printDirectEditNextSteps($receipt->receiptPath, $receipt->bundleDirectory, $receipt->status);
+            } elseif ($applied) {
+                // The JSON form names this as next_action; a text reader needs the same step and the bundle to pass.
+                // No binary name: an embedding host runs its own verify entry point on the same bundle.
+                echo '- next: refresh the Map, then verify --bundle=' . $this->projectRelative($receipt->bundleDirectory) . "\n";
+            } elseif ($receipt->succeeded()) {
+                // A stdin plan was staged into this bundle; sending it again would collide with the bundle it named.
+                echo $staged !== null
+                    ? '- next: apply ' . $this->projectRelative($staged['plan']) . " without --dry-run\n"
+                    : "- next: apply the same plan without --dry-run\n";
             }
             if ($request['dry_run']) {
                 foreach ($receipt->plannedChanges as $change) {
@@ -322,14 +333,20 @@ final readonly class ApplyCommand
         return $paths;
     }
 
+    private function projectRelative(string $path): string
+    {
+        $root = realpath($this->projectRoot);
+        $root = is_string($root) ? rtrim(str_replace('\\', '/', $root), '/') . '/' : '';
+        $path = str_replace('\\', '/', $path);
+
+        return $root !== '' && str_starts_with($path, $root) ? substr($path, strlen($root)) : $path;
+    }
+
     /** Tells the author which files the edit touched and exactly how to check or reverse it. */
     private function printDirectEditNextSteps(string $receiptPath, string $bundleDirectory, string $status): void
     {
         $paths = $this->directEditPaths($receiptPath);
-        $root = realpath($this->projectRoot);
-        $root = is_string($root) ? rtrim(str_replace('\\', '/', $root), '/') . '/' : '';
-        $bundle = str_replace('\\', '/', $bundleDirectory);
-        $bundle = $root !== '' && str_starts_with($bundle, $root) ? substr($bundle, strlen($root)) : $bundle;
+        $bundle = $this->projectRelative($bundleDirectory);
 
         if ($paths !== []) {
             echo '- files: ' . implode(', ', $paths) . "\n";

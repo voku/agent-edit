@@ -57,11 +57,21 @@ jobs:
             class-move-target-collision \
             2>&1 | tee -a "$report"
           test "$(grep -c '^ok   ' "$report")" -eq 6
+      - name: Installed-consumer acceptance without agent-loop
+        if: matrix.php == '8.3'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # This head, installed as a package into a fresh Git project.
+          php tools/standalone-consumer-acceptance.php --candidate=. 2>&1 | tee "consumer-candidate-php${{ matrix.php }}.log"
+          test "$(grep -c '^ok   ' "consumer-candidate-php${{ matrix.php }}.log")" -eq 4
       - name: Upload exact-head run evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: real-refactoring-php${{ matrix.php }}
-          path: refactoring-proof-php${{ matrix.php }}.log
+          path: |
+            refactoring-proof-php${{ matrix.php }}.log
+            consumer-candidate-php${{ matrix.php }}.log
           if-no-files-found: warn
           retention-days: 14

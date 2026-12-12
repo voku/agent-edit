@@ -62,6 +62,18 @@ PHP);
         rmdir($this->root);
     }
 
+    public function testARealApplyNamesTheNextStepAndTheBundleVerifyTakes(): void
+    {
+        // The JSON form carries next_action; a text reader needs the same step (voku/agent-edit#91).
+        ob_start();
+        $exit = (new CliApplication($this->root))->run(['agent-edit', 'apply', $this->planPath, '--task=REFACTOR-NEXT', '--map-index=' . $this->mapPath]);
+        $output = (string) ob_get_clean();
+
+        self::assertSame(0, $exit, $output);
+        self::assertStringContainsString('Refactor execution bundle prepared:', $output, 'embedding hosts read the bundle path from this line');
+        self::assertStringContainsString('- next: refresh the Map, then verify --bundle=.agent-edit/receipts/REFACTOR-NEXT', $output);
+    }
+
     public function testCliApplicationRoutesApplyDryRun(): void
     {
         $before = (string) file_get_contents($this->root . '/src/Service.php');
@@ -79,7 +91,9 @@ PHP);
 
         self::assertSame(0, $exit);
         self::assertStringContainsString('Refactor execution bundle prepared:', $output);
+        self::assertStringContainsString('- next: apply the same plan without --dry-run', $output);
         self::assertSame($before, file_get_contents($this->root . '/src/Service.php'));
+
 
         $execution = $this->execution('REFACTOR-DRY');
         self::assertSame('prepared', $execution['status']);
@@ -89,6 +103,26 @@ PHP);
         self::assertTrue($execution['runner']['dry_run']);
         self::assertSame(0, $execution['runner']['model_input_tokens']);
         self::assertSame(0, $execution['runner']['model_tool_calls']);
+    }
+
+    public function testAStdinDryRunNamesTheStagedPlanThatTheRealApplyTakes(): void
+    {
+        $plan = (string) file_get_contents($this->planPath);
+        $label = 'plan-' . substr(hash('sha256', $plan), 0, 12);
+
+        ob_start();
+        $exit = (new ApplyCommand($this->root, readStdin: static fn (): string => $plan))->run(['-', '--map-index=' . $this->mapPath, '--dry-run']);
+        $output = (string) ob_get_clean();
+        self::assertSame(0, $exit, $output);
+        // Sending the same bytes on stdin again would name this bundle and be refused as existing evidence.
+        self::assertStringContainsString('- next: apply .agent-edit/receipts/' . $label . '/plan.json without --dry-run', $output);
+
+        ob_start();
+        $exit = (new ApplyCommand($this->root))->run(['.agent-edit/receipts/' . $label . '/plan.json', '--map-index=' . $this->mapPath]);
+        $output = (string) ob_get_clean();
+        self::assertSame(0, $exit, $output);
+        self::assertStringContainsString('- next: refresh the Map, then verify --bundle=.agent-edit/receipts/' . $label, $output);
+        self::assertStringContainsString('newName', (string) file_get_contents($this->root . '/src/Service.php'));
     }
 
     public function testMutationPublicationRunsInsideSharedProjectLock(): void
