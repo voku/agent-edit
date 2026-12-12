@@ -1,5 +1,22 @@
 # Using agent-edit from a coding agent
 
+## Make the tools visible to the host
+
+Installing the packages is not enough for a coding agent to use them. In the [route experiment](route-experiment.md), 14 of 16 agents that had the tools but no mention of them edited natively. A headless Claude Code run on 2026-12-12 with the tools as ordinary Composer dev dependencies did the same: it read `composer.json`, then wrote its own script. With the section below in its instruction file, the same host on the same task planned with agent-map, applied with agent-edit and ran `verify`.
+
+Put the generated guidance where your host reads project instructions (`AGENTS.md`, or `CLAUDE.md` importing it):
+
+```bash
+{
+  printf '\n## Refactoring tools\n\n`vendor/bin/agent-map` and `vendor/bin/agent-edit` are installed. Use them when they fit the change.\n\n'
+  vendor/bin/agent-map plan-capabilities --format=json | vendor/bin/agent-edit instructions --with-map=- --format=text
+} >> AGENTS.md
+```
+
+That is about 3 KB of context. Regenerate it after updating either package, because the listed plans are the installed Map/Edit intersection. It makes the tools known, not mandatory: in both runs above the result was equally correct, and the tool route cost more calls and time on a rename the agent could script. Expect a benefit where the plan's evidence matters (semantic callers, refusals on stale or ambiguous source), not on every edit.
+
+## Output for agents
+
 `--format=json` makes every `apply`, `edit` and `verify` call one parseable document on stdout (a failure included; nothing is split onto stderr) with the same exit codes as text mode. A dry run shows what would change before anything is written:
 
 ```bash
