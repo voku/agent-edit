@@ -307,6 +307,8 @@ final readonly class EditEngine
             $preview['changes'],
             $preview['diff'],
             $changedFiles,
+            mapRoot: $this->nestedMapRoot($request)['map_root'] ?? '',
+            changedFilesSource: (string) $observed['changed_files_source'],
         );
 
         if ($failure !== null) {
@@ -476,6 +478,7 @@ final readonly class EditEngine
             $preview['changes'],
             $preview['diff'],
             $changedFiles,
+            changedFilesSource: $before->available && $after->available ? 'git_status_diff' : 'unavailable',
         );
         if ($failure !== null) {
             throw $this->withPendingRecovery($failure, $request->outputDirectory);
