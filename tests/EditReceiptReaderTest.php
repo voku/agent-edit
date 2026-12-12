@@ -7,8 +7,11 @@ namespace voku\AgentEdit\Tests;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use voku\AgentEdit\EditEngine;
+use voku\AgentEdit\Failure\EditFailure;
+use voku\AgentEdit\Failure\FailureCode;
 use voku\AgentEdit\Receipt\ApplyRequest;
 use voku\AgentEdit\Receipt\EditReceipt;
+use voku\AgentEdit\Receipt\PublicationJournal;
 use voku\AgentEdit\Tests\Support\CachedAgentMapBuilder;
 use voku\AgentEdit\Verify\MapManifestEvidence;
 use voku\AgentMap\Index\IndexWriter;
@@ -80,6 +83,54 @@ final class EditReceiptReaderTest extends TestCase
         $this->assertRefused('Malformed agent-edit receipt');
         $this->writeReceipt(['map_root' => ['sub']]);
         $this->assertRefused('Malformed agent-edit receipt');
+    }
+
+    public function testAnUnknownChangedFileSourceIsNotTreatedAsGitEvidence(): void
+    {
+        $this->writeReceipt(['map_root' => 'sub', 'changed_files' => ['src/A.php'], 'changed_files_source' => 'map_manifest_dif']);
+        $this->assertRefused('changed_files_source');
+    }
+
+    public function testAPathThatCouldLeaveItsRootIsRefused(): void
+    {
+        foreach ([
+            ['changed_files' => ['/tmp/A.php']],
+            ['changed_files' => ['src/../../A.php']],
+            ['changed_files' => ['C:/A.php']],
+            ['map_root' => '../outside', 'changed_files' => ['src/A.php'], 'changed_files_source' => MapManifestEvidence::SOURCE],
+            ['planned_changes' => [['path' => 'src/A.php', 'change' => 'move', 'final_path' => '/lib/A.php', 'lines_added' => 0, 'lines_removed' => 0]]],
+        ] as $fields) {
+            $this->writeReceipt($fields);
+            $this->assertRefused('Malformed agent-edit receipt');
+        }
+    }
+
+    public function testAPresentFieldOfTheWrongTypeIsRefusedNotDefaulted(): void
+    {
+        foreach ([
+            ['planned_changes' => [['path' => 'src/A.php', 'change' => 7, 'lines_added' => 0, 'lines_removed' => 0]]],
+            ['planned_changes' => [['path' => 'src/A.php', 'change' => 'modify', 'lines_added' => '10', 'lines_removed' => 0]]],
+            ['plan' => 'class_move_plan'],
+            ['plan' => ['type' => ['class_move_plan']]],
+            ['runner' => ['exit_code' => '0']],
+        ] as $fields) {
+            $this->writeReceipt($fields);
+            $this->assertRefused('Malformed agent-edit receipt');
+        }
+    }
+
+    public function testABundleWithAnUnfinishedPublicationMustBeRecoveredFirst(): void
+    {
+        $this->writeReceipt([]);
+        file_put_contents($this->root . '/' . PublicationJournal::FILE, '{}');
+
+        try {
+            EditReceipt::fromBundle($this->root);
+            self::fail('a bundle with a pending publication journal was read');
+        } catch (EditFailure $failure) {
+            self::assertSame(FailureCode::RecoveryRequired, $failure->failureCode());
+            self::assertStringContainsString('agent-edit recover --bundle=', $failure->getMessage());
+        }
     }
 
     private function assertRefused(string $message): void
