@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 0.8.6 - 2026-12-12
+
+### Added
+
+- `EditReceipt::fromBundle($bundleDirectory)` reads a persisted receipt as a typed `EditReceipt`, so hosts need not decode `execution.json` themselves. It fails closed on a missing or unreadable receipt, an unsupported `schema_version` or a malformed field.
+- `EditReceipt::repositoryPaths()` lists the repository-relative files a receipt names: the observed `changed_files` of an apply and the `planned_changes` (including a move's `final_path`) of a dry run. Under a nested map root, map-root-relative paths (dry-run plans and `map_manifest_diff` evidence) get the `map_root` prefix; Git-observed paths are already repository-relative.
+- `EditReceipt` carries `mapRoot` and `changedFilesSource`, also on the receipt `applyWithReceipt()` returns.
+
 ## 0.8.5 - 2026-12-12
 
 ### Added

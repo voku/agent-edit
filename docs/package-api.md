@@ -14,6 +14,9 @@ $receipt = $engine->applyWithReceipt(new voku\AgentEdit\Receipt\ApplyRequest(
     authorizeMutation: static fn (string $label) => $host->assertMayMutate($label), // must throw to refuse
 ));
 
+$read = voku\AgentEdit\Receipt\EditReceipt::fromBundle($bundleDir); // typed receipt; fails closed on schema drift
+$read->repositoryPaths();                                   // repository-relative files it changed or would change
+
 $result = $engine->verify($root, $bundleDir, $mapFile); // after rebuilding the Map; writes verification-result.json
 $undo = $engine->undo($root, $bundleDir, $hostAuthorize); // optional host hook guards the restore too
 $recovery = $engine->recover($root, $bundleDir, $hostAuthorize); // resolve a pending publication-journal.json
