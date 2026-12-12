@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 0.8.5 - 2026-12-12
+
 ### Added
 
 - `tools/standalone-consumer-acceptance.php` installs agent-edit into a fresh Git project through Composer and proves the ticket-free path with the installed binaries only: structural class rename without `--task`, PHPStan-backed method rename under a plain label, Map-free direct edit, and stale / `review_required` / `blocked` refusals that change no source. No agent-loop package or state is present. The recorded run against the published 0.8.4 is in `docs/standalone-consumer-acceptance.md` (#91). CI runs it against the checkout installed as a package.
