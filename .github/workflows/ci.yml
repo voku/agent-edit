@@ -57,3 +57,17 @@ jobs:
         run: |
           git clone -q https://github.com/voku/agent-recall-compiler "$RUNNER_TEMP/recall-source"
           python3 tools/route-experiment/calibrate.py --work "$RUNNER_TEMP/route-experiment" --recall-source "$RUNNER_TEMP/recall-source"
+
+  boundary:
+    name: Stable dependency boundary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: No dev-only or path dependencies in require
+        run: |
+          bad=$(jq -r '[(.require // {}) | to_entries[] | select(.value | test("dev-|@dev")) | "\(.key): \(.value)"] + [(.repositories // []) | (if type == "object" then [.[]] else . end)[] | select(.type == "path") | "path repository: \(.url)"] | .[]' composer.json)
+          if [ -n "$bad" ]; then
+            echo "::error::main must depend on released owner versions, not dev-only or path dependencies:"
+            echo "$bad"
+            exit 1
+          fi
