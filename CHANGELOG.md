@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 0.8.7 - 2026-12-18
+
 ### Fixed
 
 - The Composer dist archive no longer ships development files: `.gitattributes` marks `.claude/`, `.github/`, `.release/`, `docs/`, `tests/`, `tools/`, `AGENTS.md`, `phpstan.neon.dist`, `phpunit.xml`, `renovate.json`, `.gitignore` and `.gitattributes` as `export-ignore`. The package keeps `src/`, `bin/agent-edit`, `composer.json`, `README.md`, `CHANGELOG.md` and `LICENSE`; nothing at runtime reads the excluded paths.
