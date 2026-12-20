@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Symbol-addressed edits preserve authored line breaks inside multiline PHP literals, so adapting code to a file's line endings cannot change string values. Disabling reindentation now keeps the authored code bytes.
 - Preserve local binding and exit evidence when a Map index is used from a relocated checkout, avoiding false stale-plan errors and incorrect verification digests.
 
 ## 0.8.7 - 2026-12-18

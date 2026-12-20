@@ -548,7 +548,7 @@ final readonly class PhpSourceEditor
     private function code(string $code, string $indent, string $eol, array $edit, bool $indentFirstLine = false, ?string $unit = null): string
     {
         if (($edit['reindent'] ?? true) === false) {
-            return str_replace("\n", $eol, str_replace(["\r\n", "\r"], "\n", $code));
+            return $code;
         }
 
         return TextLayout::reindent($code, $indent, $eol, $indentFirstLine, $unit);

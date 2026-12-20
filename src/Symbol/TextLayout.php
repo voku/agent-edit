@@ -87,8 +87,8 @@ final readonly class TextLayout
 
     /**
      * Removes surrounding blank lines and the common leading indentation from agent-written code, then indents every
-     * line but the first with `$indent` (the first line continues where the replaced text started) and converts line
-     * breaks to `$eol`.
+     * line but the first with `$indent` (the first line continues where the replaced text started) and converts code
+     * line breaks to `$eol`. Literal line breaks retain their authored bytes because they affect runtime values.
      *
      * A line that starts inside a quoted string literal is string content, not code layout: it is neither dedented nor
      * indented (and does not count towards the common indentation), so re-indenting never changes a value. Heredoc and
@@ -101,6 +101,7 @@ final readonly class TextLayout
      */
     public static function reindent(string $code, string $indent, string $eol, bool $indentFirstLine = false, ?string $unit = null): string
     {
+        preg_match_all('/\r\n|\r|\n/', $code, $lineBreaks);
         $normalized = str_replace(["\r\n", "\r"], "\n", $code);
         $lines = explode("\n", $normalized);
         [$modes, $markers] = self::lineModes($normalized);
@@ -160,7 +161,14 @@ final readonly class TextLayout
             $result[] = ($index === 0 && !$indentFirstLine ? '' : $indent) . $line;
         }
 
-        return implode($eol, $result);
+        $formatted = $result[0];
+        for ($index = 1, $count = count($result); $index < $count; ++$index) {
+            // The mode describes where the next line starts; its preceding break is part of that literal.
+            $break = $modes[$index] === self::CODE ? $eol : $lineBreaks[0][$index + $skipped - 1];
+            $formatted .= $break . $result[$index];
+        }
+
+        return $formatted;
     }
 
     private const CODE = 0;
