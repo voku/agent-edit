@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 0.8.8 - 2026-12-20
+
 ### Fixed
 
 - Direct text replacements now preserve the supplied bytes when an LF anchor matches a CRLF file, preventing silent changes to string literals and other meaningful line breaks. Supply CRLF in the replacement when desired.
