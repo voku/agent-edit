@@ -159,6 +159,15 @@ PHP, $result['content']);
         $this->assertParses($result['content']);
     }
 
+    public function testReplaceSymbolPreservesCrLfInsideALiteralInAnLfFile(): void
+    {
+        $code = "public function greet(User \$user): string\r\n{\r\n    return 'first\r\nsecond';\r\n}";
+        $result = $this->edit(self::SERVICE, ['op' => 'replace_symbol', 'symbol' => 'Greeter::greet()', 'code' => $code]);
+
+        self::assertStringContainsString("return 'first\r\nsecond';", $result['content']);
+        $this->assertParses($result['content']);
+    }
+
     public function testReplaceBodyWithoutReindentKeepsTheAuthoredBytes(): void
     {
         $source = str_replace("\n", "\r\n", self::SERVICE);
