@@ -169,12 +169,21 @@ final class TextLayoutTest extends TestCase
         );
     }
 
-    public function testLineBreaksInsideAStringFollowTheFileLineEnding(): void
+    public function testLineBreaksInsideAStringPreserveTheAuthoredValue(): void
     {
         self::assertSame(
-            "function f(): string\r\n{\r\n    return 'a\r\nb';\r\n}",
+            "function f(): string\r\n{\r\n    return 'a\nb';\r\n}",
             TextLayout::reindent("function f(): string\n{\n    return 'a\nb';\n}", '', "\r\n"),
         );
+    }
+
+    public function testChangingFileLineEndingsPreservesLiteralValues(): void
+    {
+        foreach (self::valuePreservingSnippets() as [$code]) {
+            self::assertSame(self::evaluate($code), self::evaluate(TextLayout::reindent($code, '', "\r\n")));
+            $crlf = str_replace("\n", "\r\n", $code);
+            self::assertSame(self::evaluate($crlf), self::evaluate(TextLayout::reindent($crlf, '', "\n")));
+        }
     }
 
     /**

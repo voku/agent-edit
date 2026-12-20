@@ -154,7 +154,18 @@ PHP, $result['content']);
 
         return 'x';
     }
+
 PHP, $result['content']);
+        $this->assertParses($result['content']);
+    }
+
+    public function testReplaceBodyWithoutReindentKeepsTheAuthoredBytes(): void
+    {
+        $source = str_replace("\n", "\r\n", self::SERVICE);
+        $code = "return 'first\nsecond';";
+        $result = $this->edit($source, ['op' => 'replace_body', 'symbol' => 'Greeter::greet()', 'code' => $code, 'reindent' => false]);
+
+        self::assertStringContainsString($code, $result['content']);
         $this->assertParses($result['content']);
     }
 

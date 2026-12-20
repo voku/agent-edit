@@ -98,6 +98,24 @@ PHP, $this->project->read('src/Greeter.php'));
         self::assertSame("# Demo\n", $this->project->read('README.md'));
     }
 
+    public function testBodyReplacementPreservesLiteralValueInCrLfFile(): void
+    {
+        $source = str_replace('#[\\Deprecated]', '', self::GREETER);
+        $this->project->write('src/Greeter.php', str_replace("\n", "\r\n", $source));
+        $receipt = $this->apply([
+            ['op' => 'replace_body', 'path' => 'src/Greeter.php', 'symbol' => 'Greeter::greet()', 'code' => "return 'first\nsecond';"],
+        ]);
+
+        self::assertTrue($receipt->succeeded());
+        $path = $this->project->root . '/src/Greeter.php';
+        self::assertStringContainsString("return 'first\nsecond';", $this->project->read('src/Greeter.php'));
+        $script = 'error_reporting(E_ALL & ~E_DEPRECATED); require ' . var_export($path, true) . '; echo bin2hex((new \\App\\Greeter())->greet(\'\'));';
+        exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script), $output, $status);
+        self::assertSame(0, $status);
+        self::assertSame([bin2hex("first\nsecond")], $output);
+        self::assertSame('passed', (new EditEngine())->verify($this->project->root, $this->bundle())['status']);
+    }
+
     public function testInsertingAfterAMemberAndRemovingTheNextOneDoNotOverlap(): void
     {
         // Regression: the insertion point after greet() is the start of the blank line that the removal of unused() also
