@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Direct text replacements now preserve the supplied bytes when an LF anchor matches a CRLF file, preventing silent changes to string literals and other meaningful line breaks. Supply CRLF in the replacement when desired.
 - Symbol-addressed edits preserve authored line breaks inside multiline PHP literals, so adapting code to a file's line endings cannot change string values. Disabling reindentation now keeps the authored code bytes.
 - Preserve local binding and exit evidence when a Map index is used from a relocated checkout, avoiding false stale-plan errors and incorrect verification digests.
 
