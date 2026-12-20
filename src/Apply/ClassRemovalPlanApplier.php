@@ -10,6 +10,7 @@ use Closure;
 use RuntimeException;
 use Throwable;
 use voku\AgentEdit\Plan\ClassRemovalPlanDocument;
+use voku\AgentEdit\Verify\MapRootResolver;
 use voku\AgentMap\Index\AgentMapIndex;
 
 /**
@@ -76,7 +77,7 @@ final readonly class ClassRemovalPlanApplier implements PlanApplier
     public function preflight(array $plan, AgentMapIndex $map, string $root): array
     {
         $document = ClassRemovalPlanDocument::fromArray($plan);
-        $map = $this->withRuntimeRoot($map, $root);
+        $map = MapRootResolver::forRoot($map, $root);
         if ($map->staleEntries() !== []) {
             throw new EditFailure('Current agent-map source evidence is stale; rebuild the map before applying the class removal plan.', FailureCode::EvidenceStale);
         }
@@ -153,21 +154,4 @@ final readonly class ClassRemovalPlanApplier implements PlanApplier
         return $this->renameOperation !== null ? ($this->renameOperation)($from, $to) : rename($from, $to);
     }
 
-    private function withRuntimeRoot(AgentMapIndex $map, string $root): AgentMapIndex
-    {
-        $root = rtrim(str_replace('\\', '/', $root), '/');
-        if (rtrim(str_replace('\\', '/', $map->root), '/') === $root) {
-            return $map;
-        }
-
-        return new AgentMapIndex(
-            $map->schemaVersion,
-            $root,
-            $map->backend,
-            $map->files,
-            $map->relations,
-            $map->diagnostics,
-            $map->fingerprint,
-        );
-    }
 }

@@ -76,6 +76,63 @@ final class ClassRemovalPlanTest extends TestCase
         self::assertSame('passed', $result['checks']['source_absent']);
     }
 
+    public function testVerificationPreservesMapDigestWhenMapOriginDiffers(): void
+    {
+        file_put_contents($this->root . '/src/Keep.php', <<<'PHP'
+<?php
+namespace Demo;
+final class Keep
+{
+    public function total(int $value): int
+    {
+        $answer = $value + 1;
+        return $answer;
+    }
+}
+PHP);
+        $this->map = CachedAgentMapBuilder::build($this->root, ['src'], []);
+        (new IndexWriter())->write($this->map, $this->mapPath);
+        $plan = $this->plan();
+        self::assertSame('safe', $plan['status']);
+        $this->writePlan($plan);
+        self::assertNotEmpty($this->map->localBindings);
+        self::assertNotEmpty($this->map->localExits);
+        $before = new AgentMapIndex(
+            $this->map->schemaVersion,
+            $this->root . '/former-checkout',
+            $this->map->backend,
+            $this->map->files,
+            $this->map->relations,
+            $this->map->diagnostics,
+            $this->map->fingerprint,
+            $this->map->localBindings,
+            $this->map->localExits,
+        );
+        $prepared = (new ClassRemovalPlanApplier())->preflight($plan, $before, $this->root);
+        self::assertArrayHasKey('source_hashes', $prepared);
+        $engine = new EditEngine();
+        $engine->applyWithReceipt($this->request(dryRun: false, output: '.agent-edit/receipts/REMOVE'));
+        $current = CachedAgentMapBuilder::build($this->root, ['src'], []);
+        self::assertNotEmpty($current->localBindings);
+        self::assertNotEmpty($current->localExits);
+        $relocated = new AgentMapIndex(
+            $current->schemaVersion,
+            $this->root . '/former-checkout',
+            $current->backend,
+            $current->files,
+            $current->relations,
+            $current->diagnostics,
+            $current->fingerprint,
+            $current->localBindings,
+            $current->localExits,
+        );
+        (new IndexWriter())->write($relocated, $this->mapPath);
+        $reader = new \voku\AgentMap\Index\IndexReader();
+        $expected = $reader->read($this->mapPath)->mapDigest();
+        $result = $engine->verify($this->root, '.agent-edit/receipts/REMOVE', $this->mapPath, $this->root);
+        self::assertSame($expected, $result['map']['digest']);
+    }
+
     public function testVerifyFailsWhenTheClassSourceIsRestored(): void
     {
         $plan = $this->plan();

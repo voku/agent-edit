@@ -8,6 +8,7 @@ use Closure;
 use voku\AgentEdit\Failure\EditFailure;
 use voku\AgentEdit\Failure\FailureCode;
 use voku\AgentEdit\Plan\ClassScaffoldPlanDocument;
+use voku\AgentEdit\Verify\MapRootResolver;
 use voku\AgentMap\Index\AgentMapIndex;
 
 /**
@@ -66,7 +67,7 @@ final readonly class ClassScaffoldPlanApplier implements PlanApplier
     private function operation(array $plan, AgentMapIndex $map, string $root): FileOperation
     {
         $document = ClassScaffoldPlanDocument::fromArray($plan);
-        $map = $this->withRuntimeRoot($map, $root);
+        $map = MapRootResolver::forRoot($map, $root);
         if ($map->staleEntries() !== []) {
             throw new EditFailure('Current agent-map source evidence is stale; rebuild the map before applying the class scaffold plan.', FailureCode::EvidenceStale);
         }
@@ -96,13 +97,4 @@ final readonly class ClassScaffoldPlanApplier implements PlanApplier
         return FileOperation::write($destination, $document->content, null);
     }
 
-    private function withRuntimeRoot(AgentMapIndex $map, string $root): AgentMapIndex
-    {
-        $root = rtrim(str_replace('\\', '/', $root), '/');
-        if (rtrim(str_replace('\\', '/', $map->root), '/') === $root) {
-            return $map;
-        }
-
-        return new AgentMapIndex($map->schemaVersion, $root, $map->backend, $map->files, $map->relations, $map->diagnostics, $map->fingerprint);
-    }
 }

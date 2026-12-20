@@ -79,7 +79,7 @@ final readonly class EditMovePlanVerifier implements BundleVerifier
             throw new RuntimeException('Execution evidence is not bound to the loaded refactor plan identity.');
         }
 
-        $map = $this->withRuntimeRoot($this->reader->read($mapIndex), $mapRoot);
+        $map = MapRootResolver::forRoot($this->reader->read($mapIndex), $mapRoot);
         if ($map->staleEntries() !== []) {
             throw new EditFailure('Current agent-map evidence is stale after refactor execution.', FailureCode::EvidenceStale);
         }
@@ -299,24 +299,6 @@ final readonly class EditMovePlanVerifier implements BundleVerifier
     }
 
     /** Rebinds Map evidence to the runtime source root without changing its semantic contents. */
-    private function withRuntimeRoot(AgentMapIndex $map, string $root): AgentMapIndex
-    {
-        $runtimeRoot = rtrim(str_replace('\\', '/', $root), '/');
-        if (rtrim(str_replace('\\', '/', $map->root), '/') === $runtimeRoot) {
-            return $map;
-        }
-
-        return new AgentMapIndex(
-            $map->schemaVersion,
-            $runtimeRoot,
-            $map->backend,
-            $map->files,
-            $map->relations,
-            $map->diagnostics,
-            $map->fingerprint,
-        );
-    }
-
     /** @param array<string, mixed> $data */
     private function requiredString(array $data, string $key, string $source): string
     {
