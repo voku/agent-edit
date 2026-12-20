@@ -40,7 +40,6 @@ final class CliJsonTest extends TestCase
     private function buildMap(): void
     {
         $this->map = CachedAgentMapBuilder::build($this->root, ['src'], []);
-        mkdir($this->root . '/.agent-map', 0o775, true);
         (new IndexWriter())->write($this->map, $this->root . '/.agent-map/php-symbols.json');
     }
 
