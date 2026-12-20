@@ -65,7 +65,7 @@ final readonly class PropertyRemovalVerifier implements BundleVerifier
             throw new RuntimeException('Execution evidence is not bound to the loaded property removal plan identity.');
         }
 
-        $map = $this->withRuntimeRoot($this->reader->read($mapIndex), $mapRoot);
+        $map = MapRootResolver::forRoot($this->reader->read($mapIndex), $mapRoot);
         if ($map->staleEntries() !== []) {
             throw new EditFailure('Current agent-map evidence is stale after property removal execution.', FailureCode::EvidenceStale);
         }
@@ -158,24 +158,6 @@ final readonly class PropertyRemovalVerifier implements BundleVerifier
         }
 
         return $decoded;
-    }
-
-    private function withRuntimeRoot(AgentMapIndex $map, string $root): AgentMapIndex
-    {
-        $runtimeRoot = rtrim(str_replace('\\', '/', $root), '/');
-        if (rtrim(str_replace('\\', '/', $map->root), '/') === $runtimeRoot) {
-            return $map;
-        }
-
-        return new AgentMapIndex(
-            $map->schemaVersion,
-            $runtimeRoot,
-            $map->backend,
-            $map->files,
-            $map->relations,
-            $map->diagnostics,
-            $map->fingerprint,
-        );
     }
 
     /** @param array<string, mixed> $data */

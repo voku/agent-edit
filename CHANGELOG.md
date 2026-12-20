@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Fixed
+
+- Preserve local binding and exit evidence when a Map index is used from a relocated checkout, avoiding false stale-plan errors and incorrect verification digests.
+
 ## 0.8.7 - 2026-12-18
 
 ### Fixed

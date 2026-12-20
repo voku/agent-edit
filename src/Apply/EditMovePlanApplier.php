@@ -10,6 +10,7 @@ use voku\AgentEdit\Plan\EditMovePlanEvidence;
 use Closure;
 use RuntimeException;
 use Throwable;
+use voku\AgentEdit\Verify\MapRootResolver;
 use voku\AgentMap\Index\AgentMapIndex;
 
 /** Applies already-approved exact edit/move evidence through one transactional host mutation boundary. */
@@ -86,7 +87,7 @@ final readonly class EditMovePlanApplier
      */
     public function preflight(EditMovePlanEvidence $plan, AgentMapIndex $map, string $root): array
     {
-        $map = $this->withRuntimeRoot($map, $root);
+        $map = MapRootResolver::forRoot($map, $root);
         if ($map->staleEntries() !== []) {
             throw new EditFailure('Current agent-map source evidence is stale; rebuild the map before applying the refactor plan.', FailureCode::EvidenceStale);
         }
@@ -559,24 +560,6 @@ final readonly class EditMovePlanApplier
             'stdout' => is_string($stdout) ? $stdout : '',
             'stderr' => is_string($stderr) ? $stderr : '',
         ];
-    }
-
-    private function withRuntimeRoot(AgentMapIndex $map, string $root): AgentMapIndex
-    {
-        $root = rtrim(str_replace('\\', '/', $root), '/');
-        if (rtrim(str_replace('\\', '/', $map->root), '/') === $root) {
-            return $map;
-        }
-
-        return new AgentMapIndex(
-            $map->schemaVersion,
-            $root,
-            $map->backend,
-            $map->files,
-            $map->relations,
-            $map->diagnostics,
-            $map->fingerprint,
-        );
     }
 
     private function read(string $path): string
