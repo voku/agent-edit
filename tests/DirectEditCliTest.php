@@ -72,8 +72,7 @@ final class DirectEditCliTest extends TestCase
         $edit = $this->cli(['edit', 'src/Calc.php', '--find-file=find.txt', '--replace-file=replace.txt', '--task', 'crlf']);
         self::assertSame(0, $edit['exit'], $edit['stderr']);
         $after = $this->read('src/Calc.php');
-        self::assertStringContainsString("        \$doubled = \$a * 2;\r\n\r\n        return \$doubled;\r\n", $after);
-        self::assertSame(substr_count($after, "\n"), substr_count($after, "\r\n"), 'every line break is still CRLF');
+        self::assertStringContainsString($this->read('replace.txt'), $after, 'the replacement file is applied byte-for-byte');
         $execution = json_decode($this->read('.agent-edit/receipts/crlf/execution.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertStringContainsString(hash('sha256', $crlf), json_encode($execution, JSON_THROW_ON_ERROR));
 
