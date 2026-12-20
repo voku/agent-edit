@@ -170,7 +170,7 @@ final readonly class SourceEditPlanDocument
         $fields = [
             'symbol' => ['type' => 'string', 'minLength' => 1, 'description' => 'Class, Class::method(), Class::$property, Class::CONSTANT, Enum::CASE or function(); short or fully qualified class name.'],
             'code' => ['type' => 'string', 'description' => 'PHP code; re-indented to its target. In replace_symbol an omitted doc comment or attribute list keeps the existing one.'],
-            'reindent' => ['type' => 'boolean', 'default' => true, 'description' => 'false keeps code verbatim (only line endings are adapted).'],
+            'reindent' => ['type' => 'boolean', 'default' => true, 'description' => 'false keeps code verbatim, including line endings.'],
             'position' => ['enum' => ['start', 'end'], 'default' => 'end', 'description' => 'Where insert_member adds the member without after/before.'],
             'after' => ['type' => 'string', 'description' => 'insert_member after this member, for example "bar()", "$baz" or "QUX".'],
             'before' => ['type' => 'string', 'description' => 'insert_member before this member.'],

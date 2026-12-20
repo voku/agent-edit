@@ -271,11 +271,10 @@ final readonly class SourceEditPlanApplier implements MaplessPlanApplier
         $replace = $edit->replace;
         $offsets = AnchorHint::offsets($content, $find);
         if ($offsets === [] && ($crlf = AnchorHint::crlfVariant($content, $find)) !== null) {
-            // The file is CRLF throughout and the multi-line text was written with LF: match and write it in the file's own line ending.
+            // Match an LF anchor against a CRLF file, but preserve the caller's replacement bytes.
             $offsets = AnchorHint::offsets($content, $crlf);
             if ($offsets !== []) {
                 $find = $crlf;
-                $replace = str_replace("\n", "\r\n", str_replace("\r\n", "\n", $replace));
             }
         }
         if ($offsets === []) {
