@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 0.8.9 - 2026-12-22
+
 ### Changed
 
 - Require `voku/simple-php-code-parser ^0.22.17`, which is faster and reports every syntax error. agent-edit itself behaves as before.
