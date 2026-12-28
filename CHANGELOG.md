@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-28
+
 ### Changed
 
-- Requires `voku/agent-map` `^0.26.15` (was `^0.20.0` up to `^0.26.0`). With old versions some method renames were blocked, and scaffolded or copied methods could get the wrong line endings. Only if your project pins an older agent-map: update it first.
+- **Breaking:** requires `voku/agent-map` `^0.26.15` (was `^0.20.0` up to `^0.26.0`). With old versions some method renames were blocked, and scaffolded or copied methods could get the wrong line endings. Only if your project pins an older agent-map: update it first.
 
 ## 0.8.9 - 2026-12-22
 
