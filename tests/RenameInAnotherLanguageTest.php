@@ -93,6 +93,21 @@ final class RenameInAnotherLanguageTest extends TestCase
         self::assertSame('runner_succeeded', (new RenamePlanApplier())->apply($plan, $map, $this->root)->status);
     }
 
+    public function testOnlyAFunctionCanBeOfAnotherLanguage(): void
+    {
+        $map = $this->map();
+        foreach (['class_rename_plan' => 'class:app/cart.blood#Cart', 'method_rename_plan' => 'method:app/cart.blood#Cart::total', 'class_constant_rename_plan' => 'class_constant:app/cart.blood#Cart::total'] as $type => $target) {
+            $plan = ['type' => $type] + $this->plan($map, $target, 'app/cart.blood', ['sum', 'sum']);
+
+            try {
+                (new RenamePlanApplier())->preflight($plan, $map, $this->root);
+                self::fail('The plan was accepted.');
+            } catch (EditFailure $failure) {
+                self::assertSame('A ' . $type . ' supports PHP only: ' . $target . '.', $failure->getMessage());
+            }
+        }
+    }
+
     public function testTheCapabilitySaysThatPhpStanIsForPhp(): void
     {
         $marked = [];
