@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace voku\AgentEdit\Plan;
 
 use RuntimeException;
+use voku\AgentEdit\Failure\EditFailure;
+use voku\AgentEdit\Failure\FailureCode;
 use voku\AgentMap\Index\AgentMapIndex;
 
 /** The fixed Map 0.9 rename wire envelope after fail-closed decoding. */
@@ -148,10 +150,10 @@ final readonly class RenamePlanDocument implements EditMovePlanEvidence
         return $this->targetId;
     }
 
-    /** Reports whether this rename family requires PHPStan-backed Map evidence. */
+    /** Reports whether this rename family requires PHPStan-backed Map evidence. Only PHP does: another language has its own tool. */
     public function requiresPhpStan(): bool
     {
-        return in_array($this->type, [
+        return !$this->isOfAnotherLanguage() && in_array($this->type, [
             'function_rename_plan',
             'method_rename_plan',
             'parameter_rename_plan',
@@ -175,6 +177,17 @@ final readonly class RenamePlanDocument implements EditMovePlanEvidence
     public function assertMatches(AgentMapIndex $map): void
     {
         $this->provenance->assertMatches($map, $this->requiresPhpStan());
+        foreach ($this->isOfAnotherLanguage() ? $this->edits : [] as $edit) {
+            if (($map->file($edit->path)->language ?? 'php') === 'php') {
+                throw new EditFailure('A rename in another language cannot edit the PHP file ' . $edit->path . '.', FailureCode::PlanMalformed);
+            }
+        }
+    }
+
+    /** agent-map names a declaration that is not PHP by its file: `function:app/cart.blood#total`. */
+    private function isOfAnotherLanguage(): bool
+    {
+        return str_contains($this->targetId, '#');
     }
 
     /** @return array<string, true> */
