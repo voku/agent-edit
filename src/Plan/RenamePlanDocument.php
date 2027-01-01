@@ -224,8 +224,8 @@ final readonly class RenamePlanDocument implements EditMovePlanEvidence
     /** @param array<string, true> $allowed */
     private static function editSymbolIsAllowed(string $symbolId, array $allowed): bool
     {
-        $members = explode(',', $symbolId);
-        foreach ($members as $member) {
+        // The path of a file can have a comma: `function:app/cart,v2.blood#total`.
+        foreach (isset($allowed[$symbolId]) ? [$symbolId] : explode(',', $symbolId) as $member) {
             if ($member === '' || !isset($allowed[$member])) {
                 return false;
             }

@@ -102,6 +102,10 @@ final readonly class EditMovePlanApplier
 
         foreach ($plan->edits() as $edit) {
             $path = $this->sourcePath($root, $edit->path);
+            // The map names a file by its real path. A link that came later can lead to a PHP file.
+            if (($map->file($edit->path)->language ?? 'php') !== 'php' && $path !== realpath($root) . '/' . $edit->path) {
+                throw new EditFailure($edit->path . ' is a link to another file now; rebuild the map and plan again.', FailureCode::EvidenceChanged);
+            }
             $content = $original[$path] ??= $this->read($path);
             if (
                 !hash_equals($edit->sourceSha256, 'sha256:' . hash('sha256', $content))

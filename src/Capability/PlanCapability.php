@@ -17,6 +17,7 @@ final readonly class PlanCapability
      * @param class-string<PlanApplier|MaplessPlanApplier> $applier
      * @param class-string<BundleVerifier|MaplessBundleVerifier> $verifier
      * @param bool $requiresMap false for caller-authored plans whose only evidence is the current source
+     * @param bool $otherLanguages whether the plan can name a symbol that is not PHP, for which no PHPStan is required
      */
     public function __construct(
         public string $planType,
@@ -27,6 +28,7 @@ final readonly class PlanCapability
         public string $applier,
         public string $verifier,
         public bool $requiresMap = true,
+        public bool $otherLanguages = false,
     ) {
     }
 
@@ -43,6 +45,7 @@ final readonly class PlanCapability
             'transactional' => true,
             'requires_map' => $this->requiresMap,
             'requires_phpstan' => $this->requiresPhpStan,
+            'other_languages' => $this->otherLanguages,
             'moves_files' => $this->movesFiles,
             'runner' => $this->runner,
         ];

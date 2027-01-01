@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use voku\AgentEdit\Apply\RenamePlanApplier;
+use voku\AgentEdit\Capability\CapabilityRegistry;
 use voku\AgentEdit\Failure\EditFailure;
 use voku\AgentMap\Index\AgentMapIndex;
 use voku\AgentMap\Index\AnalysisFingerprint;
@@ -67,6 +68,43 @@ final class RenameInAnotherLanguageTest extends TestCase
         }
     }
 
+    public function testALinkThatReplacedTheFileIsRefused(): void
+    {
+        file_put_contents($this->root . '/app/Cart.php', self::CART);
+        $map = $this->map();
+        $plan = $this->plan($map, 'function:app/cart.blood#total', 'app/cart.blood', ['sum', 'sum']);
+        unlink($this->root . '/app/cart.blood');
+        symlink('Cart.php', $this->root . '/app/cart.blood');
+
+        try {
+            (new RenamePlanApplier())->preflight($plan, $map, $this->root);
+            self::fail('The plan was accepted.');
+        } catch (EditFailure $failure) {
+            self::assertSame('app/cart.blood is a link to another file now; rebuild the map and plan again.', $failure->getMessage());
+        }
+    }
+
+    public function testThePathCanHaveAComma(): void
+    {
+        rename($this->root . '/app/cart.blood', $this->root . '/app/cart,v2.blood');
+        $map = $this->map('app/cart,v2.blood');
+        $plan = $this->plan($map, 'function:app/cart,v2.blood#total', 'app/cart,v2.blood', ['sum', 'sum']);
+
+        self::assertSame('runner_succeeded', (new RenamePlanApplier())->apply($plan, $map, $this->root)->status);
+    }
+
+    public function testTheCapabilitySaysThatPhpStanIsForPhp(): void
+    {
+        $marked = [];
+        foreach ((new CapabilityRegistry())->all() as $capability) {
+            if ($capability->toArray()['other_languages']) {
+                $marked[$capability->planType] = $capability->requiresPhpStan;
+            }
+        }
+
+        self::assertSame(['function_rename_plan' => true], $marked);
+    }
+
     public function testPhpStillNeedsPhpStan(): void
     {
         $map = $this->map();
@@ -76,7 +114,7 @@ final class RenameInAnotherLanguageTest extends TestCase
         (new RenamePlanApplier())->apply($this->plan($map, 'function:total', 'app/Cart.php', ['sum']), $map, $this->root);
     }
 
-    private function map(): AgentMapIndex
+    private function map(string $blood = 'app/cart.blood'): AgentMapIndex
     {
         $file = fn (string $path, string $language): FileEntry => new FileEntry(
             $path,
@@ -93,7 +131,7 @@ final class RenameInAnotherLanguageTest extends TestCase
             '2.1',
             $this->root,
             'blood-declarations+structural-only',
-            [$file('app/Cart.php', 'php'), $file('app/cart.blood', 'blood')],
+            [$file('app/Cart.php', 'php'), $file($blood, 'blood')],
             fingerprint: new AnalysisFingerprint('none', $hash, $hash, $hash),
         );
     }

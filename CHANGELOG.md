@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `function_rename_plan` is applied and verified for a function of another language too, as agent-map plans it for Blood. Such a plan needs no PHPStan map, and its files are not given to the syntax check of PHP. It cannot edit a PHP file.
+- `function_rename_plan` is applied and verified for a function of another language too, as agent-map plans it from 0.26.38 on, first for Blood. Such a plan needs no PHPStan map, and its files are not given to the syntax check of PHP. It cannot edit a PHP file. `capabilities` marks the contract with `other_languages`.
 
 ## 0.9.0 - 2026-12-28
 

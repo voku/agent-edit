@@ -71,7 +71,7 @@ final readonly class InstructionsCommand
             'capability_resolution' => $resolved ? 'map_intersection' : 'registry_only',
             'instructions' => [
                 'agent-edit accepts two explicit routes: a versioned agent-map plan for identity-changing refactors requiring caller evidence, or a caller-authored source_edit_plan for bounded local edits. Neither plan grants mutation approval.',
-                'Map plans require matching plan_type and contract_version from the installed Map/Edit capability intersection (--with-map); registry_only is only an upper bound. Respect requires_phpstan and refuse blocked, review_required, stale or ambiguous evidence.',
+                'Map plans require matching plan_type and contract_version from the installed Map/Edit capability intersection (--with-map); registry_only is only an upper bound. Respect requires_phpstan (with other_languages only for PHP) and refuse blocked, review_required, stale or ambiguous evidence.',
                 'Apply a Map plan only after agent-edit apply PLAN --dry-run accepts it; then refresh the Map and run agent-edit verify --bundle=BUNDLE, where BUNDLE is the receipt bundle apply printed. --task only names that bundle (default plan-<sha256 prefix>); no ticket, task or workflow state is needed. Never rewrite plan evidence to bypass a refusal.',
                 'Direct edits use agent-edit edit FILE --find TEXT --replace TEXT or a source_edit_plan on stdin; agent-edit schema documents the contract. Anchors must resolve unambiguously; PHP symbol operations are defined there. Pass the file digest you read as expected_source_sha256 (agent-map context: source_sha256). Public signature changes require explicit allow_signature_change only after the caller has checked affected consumers.',
                 'Failures expose error.code and next_action; a refused plan must not be retried unchanged. recovery_required means an interrupted publication: run agent-edit recover --bundle=BUNDLE, never re-apply. agent-edit undo is digest-guarded and refuses to overwrite later source changes.',
@@ -123,7 +123,8 @@ final readonly class InstructionsCommand
             $versions = is_array($plan['contract_versions'] ?? null) ? implode('|', array_map('strval', $plan['contract_versions'])) : '';
             $source = is_string($plan['agent_map_command'] ?? null) ? $plan['agent_map_command'] : 'caller-authored: ' . implode(', ', is_array($plan['commands'] ?? null) ? array_map('strval', $plan['commands']) : []);
             $flags = array_keys(array_filter([
-                'requires PHPStan' => ($plan['requires_phpstan'] ?? false) === true,
+                'requires PHPStan' => ($plan['requires_phpstan'] ?? false) === true && ($plan['other_languages'] ?? false) !== true,
+                'requires PHPStan for PHP' => ($plan['requires_phpstan'] ?? false) === true && ($plan['other_languages'] ?? false) === true,
                 'moves files' => ($plan['moves_files'] ?? false) === true,
             ]));
             $lines[] = '- ' . (string) ($plan['plan_type'] ?? '') . ' ' . $versions . ': ' . $source . ($flags === [] ? '' : ' (' . implode(', ', $flags) . ')');
@@ -182,6 +183,7 @@ final readonly class InstructionsCommand
                 'authoring' => 'caller',
                 'commands' => ['agent-edit edit', 'agent-edit apply -', 'agent-edit schema', 'agent-edit undo'],
                 'requires_phpstan' => false,
+                'other_languages' => false,
                 'moves_files' => false,
             ];
         }
@@ -193,6 +195,7 @@ final readonly class InstructionsCommand
             'semantic_backend' => $backend ?? ($capability->requiresPhpStan ? 'phpstan' : 'none'),
             'resolution' => $resolved ? 'executable_for_installed_map' : 'must_match_installed_map',
             'requires_phpstan' => $capability->requiresPhpStan,
+            'other_languages' => $capability->otherLanguages,
             'moves_files' => $capability->movesFiles,
         ];
     }
