@@ -44,6 +44,7 @@ final readonly class CapabilityRegistry
                 'rename-plan',
                 RenamePlanApplier::class,
                 EditMovePlanVerifier::class,
+                otherLanguages: $kind === 'function',
             );
         }
 

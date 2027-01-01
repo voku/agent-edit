@@ -35,7 +35,7 @@ final readonly class EditMovePlanApplier
     public function apply(EditMovePlanEvidence $plan, AgentMapIndex $map, string $root): EditResult
     {
         $prepared = $this->preflight($plan, $map, $root);
-        $staged = $this->stageAndValidate($prepared['files']);
+        $staged = $this->stageAndValidate($prepared['files'], $this->pathsOfOtherLanguages($plan, $map, $root));
 
         try {
             $current = $this->preflight($plan, $map, $root);
@@ -102,6 +102,10 @@ final readonly class EditMovePlanApplier
 
         foreach ($plan->edits() as $edit) {
             $path = $this->sourcePath($root, $edit->path);
+            // The map names a file by its real path. A link that came later can lead to a PHP file.
+            if (($map->file($edit->path)->language ?? 'php') !== 'php' && str_replace('\\', '/', $path) !== rtrim(str_replace('\\', '/', (string) realpath($root)), '/') . '/' . $edit->path) {
+                throw new EditFailure($edit->path . ' is a link to another file now; rebuild the map and plan again.', FailureCode::EvidenceChanged);
+            }
             $content = $original[$path] ??= $this->read($path);
             if (
                 !hash_equals($edit->sourceSha256, 'sha256:' . hash('sha256', $content))
@@ -186,11 +190,25 @@ final readonly class EditMovePlanApplier
         ];
     }
 
+    /** @return list<string> */
+    private function pathsOfOtherLanguages(EditMovePlanEvidence $plan, AgentMapIndex $map, string $root): array
+    {
+        $paths = [];
+        foreach ($plan->edits() as $edit) {
+            if (($map->file($edit->path)->language ?? 'php') !== 'php') {
+                $paths[] = $this->sourcePath($root, $edit->path);
+            }
+        }
+
+        return $paths;
+    }
+
     /**
      * @param array<string, string> $files absolute source path => final contents
+     * @param list<string> $notPhp absolute source paths that PHP cannot check
      * @return array<string, string> absolute source path => staged path
      */
-    private function stageAndValidate(array $files): array
+    private function stageAndValidate(array $files, array $notPhp): array
     {
         $staged = [];
 
@@ -209,7 +227,7 @@ final readonly class EditMovePlanApplier
                 }
             }
 
-            foreach ($staged as $path => $temporary) {
+            foreach (array_diff_key($staged, array_flip($notPhp)) as $path => $temporary) {
                 $lint = $this->lint($temporary);
                 if ($lint['exit_code'] !== 0) {
                     $detail = trim($lint['stderr'] !== '' ? $lint['stderr'] : $lint['stdout']);
