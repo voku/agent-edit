@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- `agent-edit --version` prints the installed version.
+
+### Fixed
+
+- Without a `git` program on `PATH`, `apply` and `edit` no longer print PHP warnings, and `verify` of a direct edit says that git was not found instead of "no Git working tree".
+- The `verify` and `undo` commands printed after a direct edit name the program as it was called (for example `vendor/bin/agent-edit`), so they run as printed.
+
 ## 0.9.1 - 2027-01-01
 
 ### Added

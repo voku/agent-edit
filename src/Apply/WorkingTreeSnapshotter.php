@@ -57,6 +57,12 @@ final readonly class WorkingTreeSnapshotter
         return new WorkingTreeSnapshot(true, $head === null ? null : trim($head), $entries);
     }
 
+    /** Whether a git program can be started at all, so a missing program is not reported as a missing working tree. */
+    public function gitFound(string $workingDirectory): bool
+    {
+        return $this->run($workingDirectory, ['git', '--version']) !== null;
+    }
+
     /**
      * Which of the root-relative paths Git ignores. `git status` never reports ignored files, so an edit to one is
      * invisible to the before/after observation and has to be accounted for separately. Tracked files are never
@@ -131,7 +137,8 @@ final readonly class WorkingTreeSnapshotter
     /** @param non-empty-list<string> $command */
     private function run(string $workingDirectory, array $command, ?string $stdin = null): ?string
     {
-        $process = proc_open(
+        // Silenced: without a git program PHP warns here, and the null result already says it.
+        $process = @proc_open(
             $command,
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,

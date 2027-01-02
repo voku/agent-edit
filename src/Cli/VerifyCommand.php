@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace voku\AgentEdit\Cli;
 
 use Throwable;
+use voku\AgentEdit\Apply\WorkingTreeSnapshotter;
 use voku\AgentEdit\EditEngine;
 use voku\AgentEdit\Failure\FailureCode;
 use voku\AgentEdit\Failure\InvalidInputFailure;
@@ -93,7 +94,8 @@ final readonly class VerifyCommand
                 $note = ' (import_residue_open: ' . (int) ($imports['open'] ?? 0) . ' `use` import(s) orphaned by the deletion remain)';
             } else {
                 $note = $direct
-                    ? ' (scope_unproven: no Git working tree, so files outside the plan were not observed)'
+                    ? ' (scope_unproven: ' . ((new WorkingTreeSnapshotter())->gitFound($this->projectRoot) ? 'no Git working tree' : 'git was not found on PATH')
+                        . ', so files outside the plan were not observed)'
                     : ' (scope_unproven: only Map-indexed files were observed)';
             }
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace voku\AgentEdit\Tests;
 
+use Composer\InstalledVersions;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -91,13 +92,49 @@ final class DirectEditCliTest extends TestCase
         self::assertSame(0, $result['exit'], $result['stderr']);
         self::assertStringContainsString('Direct edit bundle: ', $result['stdout']);
         self::assertStringContainsString('- files: src/Calc.php', $result['stdout']);
-        self::assertStringContainsString('- verify: agent-edit verify --bundle=.agent-edit/receipts/hints', $result['stdout']);
-        self::assertStringContainsString('- undo: agent-edit undo --bundle=.agent-edit/receipts/hints', $result['stdout']);
+        $program = dirname(__DIR__) . '/bin/agent-edit';
+        self::assertStringContainsString('- verify: ' . $program . ' verify --bundle=.agent-edit/receipts/hints', $result['stdout']);
+        self::assertStringContainsString('- undo: ' . $program . ' undo --bundle=.agent-edit/receipts/hints', $result['stdout']);
 
         $dry = $this->cli(['edit', 'src/Calc.php', '--find=return $a + $b;', '--replace=return $b + $a;', '--dry-run', '--task', 'dryhints']);
         self::assertSame(0, $dry['exit'], $dry['stderr']);
         self::assertStringNotContainsString('- undo:', $dry['stdout'], 'A dry run changed nothing, so there is nothing to undo.');
         self::assertStringNotContainsString('- verify:', $dry['stdout']);
+    }
+
+    public function testThePrintedUndoCommandRunsAsPrintedAlsoForAPathWithASpace(): void
+    {
+        $edit = $this->cli(['edit', 'src/Calc.php', '--find=return $a - $b;', '--replace=return $a + $b;', '--output-dir=my receipts/fix']);
+        self::assertSame(0, $edit['exit'], $edit['stderr']);
+        preg_match('/^- undo: (.+)$/m', $edit['stdout'], $match);
+        $undo = $match[1] ?? 'false';
+
+        exec('cd ' . escapeshellarg($this->root) . ' && ' . $undo . ' 2>&1', $output, $exit);
+
+        self::assertSame(0, $exit, implode("\n", $output));
+        self::assertSame(self::SOURCE, $this->read('src/Calc.php'));
+    }
+
+    public function testWithoutAGitProgramNoPhpWarningIsPrintedAndVerifySaysThatGitWasNotFound(): void
+    {
+        $withoutGit = ['PATH' => $this->root];
+
+        $edit = $this->cli(['edit', 'src/Calc.php', '--find=return $a - $b;', '--replace=return $a + $b;', '--task', 'fix'], environment: $withoutGit);
+        self::assertSame(0, $edit['exit'], $edit['stderr']);
+        self::assertStringNotContainsString('Warning', $edit['stdout'] . $edit['stderr']);
+
+        $verify = $this->cli(['verify', '--bundle=.agent-edit/receipts/fix'], environment: $withoutGit);
+        self::assertSame(3, $verify['exit']);
+        self::assertStringNotContainsString('Warning', $verify['stdout'] . $verify['stderr']);
+        self::assertStringContainsString('incomplete (scope_unproven: git was not found on PATH', $verify['stdout']);
+    }
+
+    public function testVersionPrintsTheInstalledVersion(): void
+    {
+        $result = $this->cli(['--version']);
+
+        self::assertSame(0, $result['exit'], $result['stderr']);
+        self::assertSame('agent-edit ' . InstalledVersions::getPrettyVersion('voku/agent-edit') . "\n", $result['stdout']);
     }
 
     public function testVerifyWithoutGitExitsThreeAndNamesTheMissingProof(): void
@@ -454,15 +491,17 @@ final class DirectEditCliTest extends TestCase
 
     /**
      * @param list<string> $arguments
+     * @param array<string, string>|null $environment
      * @return array{exit: int, stdout: string, stderr: string}
      */
-    private function cli(array $arguments, string $stdin = ''): array
+    private function cli(array $arguments, string $stdin = '', ?array $environment = null): array
     {
         $process = proc_open(
             [PHP_BINARY, dirname(__DIR__) . '/bin/agent-edit', ...$arguments],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
             $this->root,
+            $environment,
         );
         self::assertIsResource($process);
         fwrite($pipes[0], $stdin);

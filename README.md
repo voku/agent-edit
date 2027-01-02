@@ -33,8 +33,8 @@ Direct edit bundle: .agent-edit/receipts/fix-add
 - status: runner_succeeded
 - execution: .agent-edit/receipts/fix-add/execution.json
 - files: src/Calc.php
-- verify: agent-edit verify --bundle=.agent-edit/receipts/fix-add
-- undo: agent-edit undo --bundle=.agent-edit/receipts/fix-add
+- verify: vendor/bin/agent-edit verify --bundle=.agent-edit/receipts/fix-add
+- undo: vendor/bin/agent-edit undo --bundle=.agent-edit/receipts/fix-add
 
 Direct edit verification: passed
 - bundle: .agent-edit/receipts/fix-add

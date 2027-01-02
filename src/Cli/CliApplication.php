@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace voku\AgentEdit\Cli;
 
 use Closure;
+use Composer\InstalledVersions;
 use HelgeSverre\Toon\Toon;
 use InvalidArgumentException;
 use JsonException;
@@ -25,13 +26,20 @@ final readonly class CliApplication
     /** @param list<string> $argv */
     public function run(array $argv): int
     {
+        $program = $argv[0] ?? 'agent-edit';
         $tokens = array_slice($argv, 1);
+        if ($tokens === ['--version']) {
+            echo 'agent-edit ' . (InstalledVersions::getPrettyVersion('voku/agent-edit') ?? 'unknown') . "\n";
+
+            return 0;
+        }
+
         $command = $tokens[0] ?? 'help';
         $rest = array_slice($tokens, 1);
 
         return match ($command) {
-            'apply' => (new ApplyCommand($this->projectRoot, authorizeMutation: $this->authorizeMutation))->run($rest),
-            'edit' => (new EditCommand($this->projectRoot, authorizeMutation: $this->authorizeMutation))->run($rest),
+            'apply' => (new ApplyCommand($this->projectRoot, authorizeMutation: $this->authorizeMutation, program: $program))->run($rest),
+            'edit' => (new EditCommand($this->projectRoot, authorizeMutation: $this->authorizeMutation, program: $program))->run($rest),
             'undo' => (new UndoCommand($this->projectRoot, authorizeMutation: $this->authorizeMutation))->run($rest),
             'recover' => (new RecoverCommand($this->projectRoot, authorizeMutation: $this->authorizeMutation))->run($rest),
             'schema' => $this->schemaCommand($rest),
@@ -136,6 +144,7 @@ Usage:
   agent-edit schema [source_edit_plan]
   agent-edit capabilities [--format=json|toon] [--with-map=FILE|-]
   agent-edit instructions [--format=json|toon|text] [--with-map=FILE|-]
+  agent-edit --version
 
 `--with-map` takes `agent-map plan-capabilities --format=json` and reports which plans are really executable.
 `instructions` emits reusable coding-agent guidance and the corresponding capability data; --format=text is the compact form for an agent's context.

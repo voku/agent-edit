@@ -20,11 +20,15 @@ use voku\AgentEdit\Plan\SourceEditPlanDocument;
  */
 final readonly class EditCommand
 {
-    /** @param (Closure(string): void)|null $authorizeMutation */
+    /**
+     * @param (Closure(string): void)|null $authorizeMutation
+     * @param string $program the program as it was called, for the printed next commands
+     */
     public function __construct(
         private string $projectRoot,
         private EditEngine $engine = new EditEngine(),
         private ?Closure $authorizeMutation = null,
+        private string $program = 'agent-edit',
     ) {
     }
 
@@ -52,7 +56,7 @@ final readonly class EditCommand
 
         $json = json_encode($plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
 
-        return (new ApplyCommand($this->projectRoot, $this->engine, $this->authorizeMutation, static fn (): string => $json))
+        return (new ApplyCommand($this->projectRoot, $this->engine, $this->authorizeMutation, static fn (): string => $json, $this->program))
             ->run(['-', ...$passThrough]);
     }
 

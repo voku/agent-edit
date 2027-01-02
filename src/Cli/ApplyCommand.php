@@ -25,12 +25,14 @@ final readonly class ApplyCommand
      * @param (Closure(string): void)|null $authorizeMutation host authorization hook called with the label before any
      *                                                       non-dry-run write; it must throw to refuse the write
      * @param (Closure(): string)|null $readStdin source of the plan bytes for `agent-edit apply -` (default: STDIN)
+     * @param string $program the program as it was called, for the printed next commands
      */
     public function __construct(
         private string $projectRoot,
         private EditEngine $engine = new EditEngine(),
         private ?Closure $authorizeMutation = null,
         private ?Closure $readStdin = null,
+        private string $program = 'agent-edit',
     ) {
     }
 
@@ -346,15 +348,22 @@ final readonly class ApplyCommand
     private function printDirectEditNextSteps(string $receiptPath, string $bundleDirectory, string $status): void
     {
         $paths = $this->directEditPaths($receiptPath);
-        $bundle = $this->projectRelative($bundleDirectory);
+        $program = $this->shellWord($this->program);
+        $bundle = $this->shellWord($this->projectRelative($bundleDirectory));
 
         if ($paths !== []) {
             echo '- files: ' . implode(', ', $paths) . "\n";
         }
         if ($status === 'runner_succeeded') {
-            echo "- verify: agent-edit verify --bundle={$bundle}\n";
-            echo "- undo: agent-edit undo --bundle={$bundle}\n";
+            echo "- verify: {$program} verify --bundle={$bundle}\n";
+            echo "- undo: {$program} undo --bundle={$bundle}\n";
         }
+    }
+
+    /** Quotes a path only when a shell would not take it as it is. */
+    private function shellWord(string $path): string
+    {
+        return preg_match('~\A[\w./:+@-]+\z~', $path) === 1 ? $path : escapeshellarg($path);
     }
 
     private function assertLabel(string $taskId): void
