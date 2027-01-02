@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Fixed
+
+- A refused edit names the right line as the closest one in a file with letters such as "Å" and "х", and shows them whole.
+  It took one byte of them for a line break.
+
 ## 0.9.2 - 2027-01-02
 
 ### Added

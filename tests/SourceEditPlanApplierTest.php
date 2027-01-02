@@ -216,6 +216,21 @@ PHP;
         }
     }
 
+    /** One byte of "Å" and "х" alone would be a line break, which moves the line number and cuts the letter. */
+    public function testTheClosestLineIsCountedAndShownWithWholeLetters(): void
+    {
+        file_put_contents($this->root . '/names.txt', "Åkerberg, хлеб\nthe name of Åsa Åkerberg here\n");
+        try {
+            (new SourceEditPlanApplier())->preflight($this->plan([
+                ['path' => 'names.txt', 'find' => 'the name of Åsa Åkerberg there', 'replace' => 'x'],
+            ]), $this->root);
+            self::fail('Expected a refusal.');
+        } catch (RuntimeException $exception) {
+            self::assertStringContainsString('closest line is 2', $exception->getMessage());
+            self::assertStringContainsString('the name of Åsa Åkerberg here', $exception->getMessage());
+        }
+    }
+
     public function testMissingAnchorWithNothingSimilarSaysToRereadTheFile(): void
     {
         try {

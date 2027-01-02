@@ -97,7 +97,7 @@ final class AnchorHint
     private static function closestLine(string $content, string $find): ?array
     {
         $needle = '';
-        foreach (preg_split('/\R/', $find) ?: [] as $candidate) {
+        foreach (preg_split('/(*BSR_ANYCRLF)\R/', $find) ?: [] as $candidate) {
             if (trim($candidate) !== '') {
                 $needle = trim($candidate);
                 break;
@@ -109,7 +109,7 @@ final class AnchorHint
 
         $best = null;
         $bestScore = 0.0;
-        foreach (preg_split('/\R/', $content) ?: [] as $index => $line) {
+        foreach (preg_split('/(*BSR_ANYCRLF)\R/', $content) ?: [] as $index => $line) {
             $trimmed = trim($line);
             if ($trimmed === '') {
                 continue;
