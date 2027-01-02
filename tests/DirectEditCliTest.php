@@ -93,6 +93,9 @@ final class DirectEditCliTest extends TestCase
         self::assertStringContainsString('Direct edit bundle: ', $result['stdout']);
         self::assertStringContainsString('- files: src/Calc.php', $result['stdout']);
         $program = dirname(__DIR__) . '/bin/agent-edit';
+        if (preg_match('~\A[\w./:+@-]+\z~', $program) !== 1) {
+            $program = escapeshellarg($program);
+        }
         self::assertStringContainsString('- verify: ' . $program . ' verify --bundle=.agent-edit/receipts/hints', $result['stdout']);
         self::assertStringContainsString('- undo: ' . $program . ' undo --bundle=.agent-edit/receipts/hints', $result['stdout']);
 
